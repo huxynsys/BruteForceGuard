@@ -87,4 +87,6 @@ class AuthEvent(Base):
         DateTime(timezone=True),
         server_default=func.now(),
         nullable=False,
+        # Indexed for the live change feed's `created_at >= cursor` range.
+        index=True,
     )

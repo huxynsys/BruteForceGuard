@@ -17,8 +17,11 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.api.deps import Principal, require_reader
 from app.core.config import settings
 from app.db.database import get_db
+from app.schemas.health import SystemStatusResponse
+from app.services.health_service import HealthService
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +39,12 @@ def health_check():
         "service": SERVICE_NAME,
         "version": SERVICE_VERSION,
     }
+
+
+@router.get("/health/status", response_model=SystemStatusResponse)
+def get_system_status(db: Session = Depends(get_db)):
+    """Comprehensive system status including subsystem health and operational metrics."""
+    return HealthService.get_system_status(db)
 
 
 @router.get("/health/ready")

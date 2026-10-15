@@ -41,7 +41,8 @@ class BlacklistedIP(Base):
     added_by = Column(String(255), nullable=True)
     expires_at = Column(DateTime(timezone=True), nullable=True)
     created_at = Column(DateTime(timezone=True), default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    # Indexed for the live change feed's `updated_at >= cursor` range scan.
+    updated_at = Column(DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False, index=True)
 
     def __repr__(self):
         if self.entry_type == BlacklistEntryType.SINGLE:

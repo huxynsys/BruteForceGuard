@@ -353,3 +353,38 @@ def test_baseline_action_alembic_managed_phase6_needs_upgrade(migrated_db_url):
         engine.dispose()
 
 
+# ---------------------------------------------------------------------------
+# 0009: live change-feed indexes
+# ---------------------------------------------------------------------------
+
+
+def _index_names(engine, table: str) -> set[str]:
+    return {index["name"] for index in sa.inspect(engine).get_indexes(table)}
+
+
+def test_live_change_indexes_are_created_and_dropped(migrated_db_url):
+    """0009 adds the cursor-scan indexes; its downgrade removes them."""
+    _upgrade(migrated_db_url, "head")
+    engine = sa.create_engine(migrated_db_url)
+    try:
+        inspector = sa.inspect(engine)
+        assert "ix_auth_events_created_at" in _index_names(engine, "auth_events")
+        assert "ix_alerts_status_updated_at" in _index_names(engine, "alerts")
+        assert "ix_blacklisted_ips_updated_at" in _index_names(engine, "blacklisted_ips")
+        # Sanity: the inspector is really looking at this schema.
+        assert "alerts" in set(inspector.get_table_names())
+    finally:
+        engine.dispose()
+
+    _downgrade(migrated_db_url, "0008_system_config")
+    engine = sa.create_engine(migrated_db_url)
+    try:
+        assert "ix_auth_events_created_at" not in _index_names(engine, "auth_events")
+        assert "ix_alerts_status_updated_at" not in _index_names(engine, "alerts")
+        assert "ix_blacklisted_ips_updated_at" not in _index_names(
+            engine, "blacklisted_ips"
+        )
+    finally:
+        engine.dispose()
+
+

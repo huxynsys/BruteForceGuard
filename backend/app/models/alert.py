@@ -121,9 +121,11 @@ class Alert(Base):
 
     # Last lifecycle transition snapshot (the full audit trail lives in
     # ``AlertStatusHistory``).  NULL until the alert is first triaged.
+    # Indexed for the live change feed's `status_updated_at >= cursor` scan.
     status_updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+        index=True,
     )
 
     status_updated_by: Mapped[str | None] = mapped_column(

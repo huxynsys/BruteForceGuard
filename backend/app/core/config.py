@@ -53,6 +53,8 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str
     log_level: str = "INFO"
+    health_metrics_interval_seconds: int = 60
+
 
     # --- HTTP / CORS --------------------------------------------------
     # Comma-separated list of allowed browser origins.  Empty means "use the
