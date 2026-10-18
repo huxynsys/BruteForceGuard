@@ -1,3 +1,4 @@
+
 # BruteForceGuard
 
 **Authentication threat detection & brute-force monitoring platform.**
@@ -9,8 +10,8 @@ results in an analyst dashboard with risk scoring, MITRE ATT&CK mapping,
 RBAC, and a full security audit trail — all self-hosted, with no external
 threat-intelligence dependency.
 
-> Version **0.5.0** · Phases 1–9 complete · Backend **541 tests** ✅ ·
-> Frontend **152 tests** ✅
+> Version **0.5.0** · Phases 1–9 complete · Backend **564 tests** ✅ ·
+> Frontend **212 tests** ✅
 
 ---
 
@@ -55,6 +56,12 @@ threat-intelligence dependency.
   deactivation.
 - **Security audit log** — every sensitive action is recorded and queryable.
 - **IP management** — blocklist/whitelist with HTTP-middleware enforcement.
+- **System status page** — a dedicated `/status` view shows per-subsystem
+  tri-state health (HEALTHY / DEGRADED / UNAVAILABLE) and operational
+  metrics (last event, events processed, events/s, alerts, processing
+  errors, queue depth) from the authenticated `GET /health/status`
+  surface; liveness (`GET /health`) and readiness (`GET /health/ready`)
+  are reported as distinct probes.
 - **Health & readiness probes**, graceful shutdown, Alembic migrations,
   structured logging, CORS hardening, and a production Docker Compose stack
   behind an Nginx reverse proxy.
@@ -122,7 +129,7 @@ BruteForceGuard/
 │   ├── app/
 │   │   ├── api/              routers: events, alerts, attack_sessions, auth,
 │   │   │                     users, dashboard, health, intelligence, audit,
-│   │   │                     config, deps (+ v1/endpoints/blacklist)
+│   │   │                     config, live, deps (+ v1/endpoints/blacklist)
 │   │   ├── core/             Settings, detection tuning, security, logging
 │   │   ├── services/         detection engine, correlation, alert lifecycle,
 │   │   │                     explanation, config service, audit, auth
@@ -130,8 +137,8 @@ BruteForceGuard/
 │   │   ├── models/           SQLAlchemy models (AuthEvent, Alert,
 │   │   │                     AttackSession, User, SecurityAuditLog, …)
 │   │   └── schemas/          Pydantic request/response models
-│   ├── alembic/versions/     migrations 0001 → 0008
-│   └── tests/                541 tests (incl. performance/ & reliability/)
+│   ├── alembic/versions/     migrations 0001 → 0009
+│   └── tests/                553 tests (incl. performance/ & reliability/)
 ├── frontend/src/
 │   ├── pages/                Dashboard, Events, Alerts, Sessions, Analytics,
 │   │                         IP Management, Audit Log, Settings
@@ -191,7 +198,8 @@ docker compose -f docker-compose.prod.yml up -d --build
   PostgreSQL and the backend are reachable only on the internal network.
 - The backend image runs `alembic upgrade head` before starting the API.
 - Health: `GET /health` (liveness), `GET /health/ready` (readiness — config
-  + database).
+  + database), `GET /health/status` (authenticated subsystem status +
+  operational metrics behind the System Status page).
 
 Full runbooks, backup/restore, migration, and security validation procedures
 are in [`docs/phase-9-deployment-productionization.md`](docs/phase-9-deployment-productionization.md).
@@ -236,7 +244,7 @@ Base path `/api/v1` (interactive docs at `/docs` in development only):
 | Intelligence | `GET /intelligence/ip/{ip}`, `/reputation/{ip}`, `/mitre/{id}`, `/indicators` |
 | Audit | `GET /audit/` |
 | Config (admin) | `GET/PUT /config/`, `POST /config/reset` |
-| Health | `GET /health`, `GET /health/ready` |
+| Health | `GET /health` (liveness), `GET /health/ready` (readiness), `GET /health/status` (authenticated status + metrics) |
 
 ## Collectors
 
@@ -251,11 +259,11 @@ Each targets `POST /api/v1/events/` (endpoint + token in `collectors/.env`).
 ## Testing
 
 ```powershell
-# Backend — 541 tests, in-memory SQLite (no database needed)
+# Backend — 564 tests, in-memory SQLite (no database needed)
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 
-# Frontend — 152 tests
+# Frontend — 212 tests
 cd frontend
 npm run test -- --run
 

@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, require_reader
+from app.core.metrics import system_metrics
 from app.db.database import get_db
 from app.schemas.auth_event import (
     AuthEventCreate,
@@ -41,6 +42,10 @@ def create_event(
     # 2. Create the authentication event
     new_event = event_service.create_event(event_data)
 
+    # The event is durable — meter it before detection runs, so ingestion is
+    # counted even when every detector subsequently fails.
+    system_metrics.increment_events_processed()
+
     logger.info(
         "Authentication event accepted: id=%s result=%s service=%s username=%s source_ip=%s",
         new_event.id,
@@ -62,6 +67,9 @@ def create_event(
     # isolated inside the engine and never prevent event ingestion.
     detection_results = DetectionEngine(detection_service).run(new_event)
     for result in detection_results:
+        # The detector persisted an alert; count it before best-effort
+        # enrichment so a triage-side failure never hides a generated alert.
+        system_metrics.increment_alerts_generated()
         try:
             logger.info(
                 "Detection triggered: rule_id=%s type=%s event_id=%s",
@@ -83,6 +91,7 @@ def create_event(
             if session is not None:
                 intelligence_service.enrich_session(session)
         except Exception:
+            system_metrics.increment_processing_errors()
             logger.exception(
                 "Detection result processing failed: rule_id=%s event_id=%s",
                 result.rule_id,

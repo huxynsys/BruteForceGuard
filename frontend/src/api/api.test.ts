@@ -9,6 +9,7 @@ import {
   fetchHealth,
   fetchReadiness,
   fetchSummary,
+  fetchSystemStatus,
 } from './dashboard'
 import { api } from './client'
 import {
@@ -23,6 +24,7 @@ import {
   notReadyFixture,
   readinessFixture,
   summaryFixture,
+  systemStatusFixture,
 } from '../test/fixtures'
 
 // API-layer tests: verify each client function hits the right endpoint
@@ -127,6 +129,13 @@ describe('api layer', () => {
 
     expect(get).toHaveBeenCalledWith('/health')
     expect(health.status).toBe('healthy')
+  })
+
+  it('fetchSystemStatus hits the authenticated /health/status surface', async () => {
+    get.mockResolvedValue({ data: systemStatusFixture })
+
+    expect(await fetchSystemStatus()).toEqual(systemStatusFixture)
+    expect(get).toHaveBeenCalledWith('/health/status')
   })
 
   it('fetchReadiness hits /health/ready and keeps a 503 body as data', async () => {

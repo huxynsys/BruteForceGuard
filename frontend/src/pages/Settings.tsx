@@ -1,8 +1,6 @@
 import { useApi } from '../hooks/useApi'
-import { fetchHealth } from '../api/dashboard'
 import { fetchSessionStats } from '../api/sessions'
-import { API_BASE_URL } from '../api/client'
-import { POLL_INTERVAL } from '../hooks/useApi'
+import ConfigEditor from '../components/settings/ConfigEditor'
 
 function Row({ label, value }: { label: string; value: string }) {
   return (
@@ -14,21 +12,22 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 export default function Settings() {
-  const health = useApi(fetchHealth, undefined)
   const stats = useApi(fetchSessionStats, undefined)
 
   return (
     <>
-      <div className="neo-card" style={{ maxWidth: 640 }}>
-        <h3 className="panel-title">Connection</h3>
-        <Row label="API base URL" value={API_BASE_URL} />
-        <Row
-          label="Backend version"
-          value={health.data?.version ?? health.error ? 'unavailable' : '...'}
-        />
-        <Row label="Backend status" value={health.data?.status ?? (health.error ? 'disconnected' : '...')} />
-        <Row label="Polling interval" value={`${POLL_INTERVAL / 1000}s`} />
-      </div>
+      {/* Runtime detection configuration: the admin editor wired to
+          GET/PUT /api/v1/config/ - loads the effective profile, validates
+          every field against the server's bounds, saves through the
+          versioned PUT (audited as settings.change), restores defaults via
+          POST /config/reset and surfaces the categories the detection
+          engine cannot consume (deferred_sections) as explicit disabled
+          rows instead of fake toggles. */}
+      <ConfigEditor />
+
+      {/* System health, connection details and operational metrics moved to
+          the dedicated System Status page (/status) — Settings stays
+          configuration-only. */}
 
       <div className="neo-card" style={{ maxWidth: 640, marginTop: 20 }}>
         <h3 className="panel-title">Live Session Statistics</h3>

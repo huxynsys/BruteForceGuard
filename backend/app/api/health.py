@@ -8,6 +8,12 @@ database, so an orchestrator can tell "the process is alive" apart from
 PostgreSQL answers a trivial query — and returns HTTP 503 when the database
 is unavailable.  It never leaks connection strings, credentials, tracebacks
 or filesystem paths, only a fixed, human-readable reason.
+
+``GET /health/status`` is the *authenticated* operator surface behind the
+System Status page: per-subsystem tri-state health (HEALTHY / DEGRADED /
+UNAVAILABLE) plus operational counters.  It requires a principal
+(``require_reader``) so the richer infrastructure detail is never served
+anonymously — the two probes above stay minimal and public on purpose.
 """
 
 import logging
@@ -42,8 +48,16 @@ def health_check():
 
 
 @router.get("/health/status", response_model=SystemStatusResponse)
-def get_system_status(db: Session = Depends(get_db)):
-    """Comprehensive system status including subsystem health and operational metrics."""
+def get_system_status(
+    db: Session = Depends(get_db),
+    _: Principal = Depends(require_reader),
+):
+    """Authenticated operator status: subsystem health + operational metrics.
+
+    Unlike the public liveness/readiness probes above, this surface requires
+    a principal because it reports richer infrastructure detail (probe
+    latencies, ingestion recency, pipeline counters).
+    """
     return HealthService.get_system_status(db)
 
 

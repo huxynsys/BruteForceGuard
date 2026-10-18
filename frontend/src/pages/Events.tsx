@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react'
 import { ChevronDown, ChevronRight, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useApi, POLL_INTERVAL } from '../hooks/useApi'
+import { useApi } from '../hooks/useApi'
+import { useLiveRefresh } from '../hooks/useLive'
 import { fetchEventGroups, type EventGroupSort } from '../api/events'
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/States'
 import { ResultBadge } from '../components/ui/Cards'
@@ -167,9 +168,17 @@ export default function Events() {
         limit: PAGE_SIZE,
         events_limit: EVENTS_PER_GROUP,
       }),
-    POLL_INTERVAL,
+    undefined,
     refetchKey,
   )
+
+  // Event groups aggregate events, alerts and sessions by source IP, so any of
+  // those streams changing means the grouped view is stale: refetch on change
+  // rather than polling blindly.
+  useLiveRefresh({
+    sections: ['events', 'alerts_new', 'alerts_status', 'sessions'],
+    onChange: refresh,
+  })
 
   const items = data?.items ?? []
   const total = data?.total ?? 0

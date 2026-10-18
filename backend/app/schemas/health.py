@@ -3,13 +3,15 @@ from typing import Dict, Literal, Optional
 
 from pydantic import BaseModel, Field
 
-# Define Literal types for health status to ensure strong typing
-HealthStatus = Literal["HEALTHY", "DEGRADED", "UNAVAILABLE", "UNKNOWN", "N/A"]
+# Strict tri-state health vocabulary shared by the API contract and the
+# System Status page: HEALTHY (working), DEGRADED (working but impaired),
+# UNAVAILABLE (cannot perform its required work).  No optimistic fourth state.
+HealthStatus = Literal["HEALTHY", "DEGRADED", "UNAVAILABLE"]
 
 class SubsystemStatus(BaseModel):
     """Represents the health status of a single subsystem."""
     name: str = Field(..., description="Name of the subsystem (e.g., Database, Detection Engine)")
-    status: HealthStatus = Field(..., description="Current health status: HEALTHY, DEGRADED, UNAVAILABLE, UNKNOWN, N/A")
+    status: HealthStatus = Field(..., description="Current health status: HEALTHY, DEGRADED or UNAVAILABLE")
     details: Optional[str] = Field(None, description="Optional human-readable details or error message")
     last_checked_at: Optional[datetime.datetime] = Field(None, description="Timestamp of the last health check")
 
@@ -20,7 +22,7 @@ class OperationalMetrics(BaseModel):
     events_per_second: float = Field(0.0, description="Average events processed per second over the last aggregation interval")
     alerts_generated_total: int = Field(0, description="Total number of alerts generated since last restart")
     processing_errors_total: int = Field(0, description="Total number of errors encountered during event processing/detection/enrichment")
-    queue_depth: int = Field(0, description="Current depth of any internal processing queue (0 if not applicable)")
+    queue_depth: int = Field(0, description="Processing queue depth; always 0 here — event processing is synchronous, no queue exists")
 
 class SystemStatusResponse(BaseModel):
     """Comprehensive system status response."""

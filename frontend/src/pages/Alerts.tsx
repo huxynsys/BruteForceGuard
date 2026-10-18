@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
-import { useApi, POLL_INTERVAL } from '../hooks/useApi'
+import { useApi } from '../hooks/useApi'
+import { useLiveRefresh } from '../hooks/useLive'
 import { fetchAlertsPage, updateAlertStatus } from '../api/alerts'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
 import { StatusBadge } from '../components/ui/Cards'
@@ -66,9 +67,16 @@ export default function Alerts() {
         skip: page * PAGE_SIZE,
         limit: PAGE_SIZE,
       }),
-    POLL_INTERVAL,
+    undefined,
     refetchKey,
   )
+
+  // The work queue must reflect newly generated alerts and any triage status
+  // transition (including ones made by another analyst) without a full reload.
+  useLiveRefresh({
+    sections: ['alerts_new', 'alerts_status'],
+    onChange: refresh,
+  })
 
   const items = data?.items ?? []
   const total = data?.total ?? 0

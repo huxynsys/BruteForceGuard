@@ -5,6 +5,7 @@ import type {
   DashboardSummary,
   HealthStatus,
   ReadinessStatus,
+  SystemStatusResponse,
 } from '../types'
 
 export async function fetchSummary(): Promise<DashboardSummary> {
@@ -42,4 +43,15 @@ export async function fetchReadiness(): Promise<ReadinessStatus> {
     }
     throw err
   }
+}
+
+/**
+ * Authenticated operator status for the System Status page: per-subsystem
+ * tri-state health plus operational counters. Unlike the two public probes
+ * above it requires a principal — the shared client attaches the configured
+ * credential — so richer infrastructure detail is never served anonymously.
+ */
+export async function fetchSystemStatus(): Promise<SystemStatusResponse> {
+  const response = await api.get<SystemStatusResponse>('/health/status')
+  return response.data
 }

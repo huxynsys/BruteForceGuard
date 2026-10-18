@@ -10,6 +10,7 @@ import Analytics from './pages/Analytics'
 import Settings from './pages/Settings'
 import IPManagementPage from './pages/IPManagement'
 import AuditLog from './pages/AuditLog'
+import SystemStatus from './pages/SystemStatus'
 
 export default function App() {
   return (
@@ -25,6 +26,7 @@ export default function App() {
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/ip-management" element={<IPManagementPage />} />
           <Route path="/audit" element={<AuditLog />} />
+          <Route path="/status" element={<SystemStatus />} />
           <Route path="/settings" element={<Settings />} />
         </Route>
       </Routes>

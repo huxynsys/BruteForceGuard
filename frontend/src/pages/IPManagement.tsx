@@ -3,7 +3,8 @@ import { AlertTriangle, Check, Plus, ShieldAlert, ShieldCheck, Trash2, X } from 
 
 import { blockIpAddress, deleteBlacklistEntry, fetchBlacklistEntries } from '../api/blacklist'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
-import { useApi, POLL_INTERVAL } from '../hooks/useApi'
+import { useApi } from '../hooks/useApi'
+import { useLiveRefresh } from '../hooks/useLive'
 import type { BlacklistEntry } from '../types'
 
 type ListType = 'BLOCKLIST' | 'WHITELIST'
@@ -28,13 +29,20 @@ export default function IPManagementPage() {
   const [notice, setNotice] = useState<string | null>(null)
   const [confirmationTarget, setConfirmationTarget] = useState<ConfirmationTarget>(null)
 
-  const blocklist = useApi(() => fetchBlacklistEntries(100, 'BLOCKLIST'), POLL_INTERVAL)
-  const whitelist = useApi(() => fetchBlacklistEntries(100, 'WHITELIST'), POLL_INTERVAL)
+  const blocklist = useApi(() => fetchBlacklistEntries(100, 'BLOCKLIST'), undefined)
+  const whitelist = useApi(() => fetchBlacklistEntries(100, 'WHITELIST'), undefined)
 
   const refreshLists = () => {
     blocklist.refresh()
     whitelist.refresh()
   }
+
+  // Blocklist/whitelist edits (including deletions, which the feed reports as a
+  // total change) reload both lists so the operator always sees current state.
+  useLiveRefresh({
+    sections: ['blacklist'],
+    onChange: refreshLists,
+  })
 
   const blockEntries = blocklist.data ?? []
   const whiteEntries = whitelist.data ?? []

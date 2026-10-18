@@ -1,26 +1,35 @@
 """Aggregates operational health and live metrics for the System Status page.
 
-This is an *authenticated* operator surface (`GET /api/v1/health/status`), kept
+This is an *authenticated* operator surface (`GET /health/status`), kept
 separate from the public liveness/readiness probes so it can expose richer
-detail (subsystem breakdown, counters) without leaking infrastructure secrets
-through the probes.
+detail (subsystem breakdown, counters) without leaking infrastructure
+information through the public probes.
 
-Everything reported here is derived from a real signal — never a hard-coded
-"healthy":
+Every reported state derives from a real signal — never a hard-coded
+"healthy" — and every subsystem uses the same tri-state vocabulary the UI
+renders (HEALTHY / DEGRADED / UNAVAILABLE):
 
-* Database — an actual ``SELECT 1`` round-trip (failure reason stays in the log,
-  never in the response).
-* Detection engine — the compiled rule set: every rule's detector method must
-  resolve on ``DetectionService`` and the rule tuple must be non-empty.
-* Backend API — if this code runs, the process is serving traffic.
-* Event collectors — collectors are external processes, so their health is
-  *inferred* from the recency of the last ingested event; it is reported as
-  ``UNKNOWN`` until at least one event has arrived this process lifetime.
-* Real-time connection / notifications — reported ``N/A`` because BruteForceGuard
-  has no push channel and no notifier; the status is honest, not optimistic.
+* Backend API — this handler is executing, so the process is serving traffic.
+* Database — a timed ``SELECT 1`` round-trip: slow → DEGRADED, failure →
+  UNAVAILABLE (the driver error, which can embed the connection string /
+  credentials, stays in the server log and never reaches the response).
+* Detection engine — the compiled rule set: no rules → UNAVAILABLE, a rule
+  whose detector method is missing → DEGRADED, otherwise HEALTHY with the
+  rule count.
+* Event collectors — inferred from the freshest ingested event (the newer of
+  the database's newest ``created_at`` and this process's receipt clock, so
+  a restart cannot mask a live collector): fresh → HEALTHY; stale or never
+  → DEGRADED with the exact reason (starvation, honestly labelled).
+* Real-time connection — the live change-feed query is executed for real;
+  failure → UNAVAILABLE.  The browser half of the connection is reported by
+  the frontend from its own poll loop.
+* Notifications — UNAVAILABLE because no notification subsystem exists in
+  this deployment (honest, not optimistic); excluded from the overall
+  roll-up because it is optional and not required work.
 """
 
 import datetime
+import time
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
@@ -34,13 +43,28 @@ from app.schemas.health import (
 )
 from app.services.detection_engine import RULES
 from app.services.detection_service import DetectionService
+from app.services.live_service import collect_changes
 
 #: An event older than this (seconds) suggests collectors may have stopped.
 COLLECTOR_STALE_AFTER_SECONDS = 3600
 
+#: A ``SELECT 1`` slower than this (seconds) is reported as DEGRADED.
+DB_SLOW_AFTER_SECONDS = 0.25
+
+#: Window (seconds) the live change-feed probe queries — mirrors the feed's
+#: own cursor overlap window so the probe exercises the real query path.
+FEED_PROBE_WINDOW_SECONDS = 5
+
 
 def _detection_engine_status(now) -> SubsystemStatus:
-    """Healthy when every compiled rule maps to a real detector method."""
+    """UNAVAILABLE without compiled rules, DEGRADED when a detector is missing."""
+    if not RULES:
+        return SubsystemStatus(
+            name="Detection Engine",
+            status="UNAVAILABLE",
+            details="No detection rules are compiled",
+            last_checked_at=now,
+        )
     missing = [
         rule.detector_name
         for rule in RULES
@@ -53,13 +77,6 @@ def _detection_engine_status(now) -> SubsystemStatus:
             details="Missing detector(s): " + ", ".join(sorted(set(missing))),
             last_checked_at=now,
         )
-    if not RULES:
-        return SubsystemStatus(
-            name="Detection Engine",
-            status="DEGRADED",
-            details="No detection rules are compiled",
-            last_checked_at=now,
-        )
     return SubsystemStatus(
         name="Detection Engine",
         status="HEALTHY",
@@ -68,31 +85,116 @@ def _detection_engine_status(now) -> SubsystemStatus:
     )
 
 
-def _collector_status(now) -> SubsystemStatus:
-    """Infer collector health from how recently an event was ingested.
+def _probe_database(db: Session, now) -> SubsystemStatus:
+    """Timed ``SELECT 1`` round-trip.
 
-    Collectors run as separate processes, so the backend cannot probe them
-    directly; the freshest ingested event is the only honest signal available.
+    The driver error (which can embed the connection string / credentials)
+    stays in the server log; the response only ever carries a fixed phrase.
     """
-    since = system_metrics.seconds_since_last_event()
-    if since is None:
+    started = time.perf_counter()
+    try:
+        db.execute(text("SELECT 1")).fetchone()
+    except Exception:  # noqa: BLE001 - reported without leaking internals
         return SubsystemStatus(
-            name="Event Collectors",
-            status="UNKNOWN",
-            details="No events ingested since startup",
+            name="Database",
+            status="UNAVAILABLE",
+            details="Database probe failed",
             last_checked_at=now,
         )
+    elapsed_ms = int(round((time.perf_counter() - started) * 1000))
+    if elapsed_ms > DB_SLOW_AFTER_SECONDS * 1000:
+        return SubsystemStatus(
+            name="Database",
+            status="DEGRADED",
+            details=f"Reachable but slow ({elapsed_ms} ms round-trip)",
+            last_checked_at=now,
+        )
+    return SubsystemStatus(
+        name="Database",
+        status="HEALTHY",
+        details=f"Reachable ({elapsed_ms} ms round-trip)",
+        last_checked_at=now,
+    )
+
+
+def _as_utc(value: datetime.datetime) -> datetime.datetime:
+    """Interpret naive datetimes (SQLite stores UTC) as UTC."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=datetime.timezone.utc)
+    return value.astimezone(datetime.timezone.utc)
+
+
+def _collector_status(db: Session, now) -> SubsystemStatus:
+    """Infer collector health from the freshest ingested event.
+
+    Collectors run as separate processes, so the backend cannot probe them
+    directly; the newest event is the only honest signal available.  Two
+    clocks are combined so a backend restart cannot mask a live collector:
+    the database's newest ``created_at`` (durable, restart-safe) and this
+    process's receipt clock (fresh even if a write lags).  Never/stale is
+    reported as DEGRADED with the exact reason — starvation, not a
+    fabricated outage and not an optimistic "healthy".
+    """
+    candidates: list[datetime.datetime] = []
+    try:
+        newest = db.execute(
+            text("SELECT max(created_at) FROM auth_events")
+        ).scalar()
+        if newest is not None:
+            candidates.append(_as_utc(newest))
+    except Exception:  # noqa: BLE001 - fall back to the process-local clock
+        pass
+    received = system_metrics.last_event_received_at()
+    if received is not None:
+        candidates.append(_as_utc(received))
+
+    if not candidates:
+        return SubsystemStatus(
+            name="Event Collector",
+            status="DEGRADED",
+            details="No events have ever been received - collectors are not delivering",
+            last_checked_at=now,
+        )
+    since = (now - max(candidates)).total_seconds()
     if since > COLLECTOR_STALE_AFTER_SECONDS:
         return SubsystemStatus(
-            name="Event Collectors",
+            name="Event Collector",
             status="DEGRADED",
             details=f"No events for {int(since)}s",
             last_checked_at=now,
         )
     return SubsystemStatus(
-        name="Event Collectors",
+        name="Event Collector",
         status="HEALTHY",
         details=f"Last event {int(since)}s ago",
+        last_checked_at=now,
+    )
+
+
+def _realtime_status(db: Session, now) -> SubsystemStatus:
+    """Execute the live change-feed query for real (bounded, indexed).
+
+    The feed is the server half of the real-time connection; the browser
+    half is reported by the frontend from its own poll loop.  A failing
+    query means the dashboard cannot receive updates, so the subsystem is
+    UNAVAILABLE — never optimistically "healthy".
+    """
+    cutoff = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(
+        seconds=FEED_PROBE_WINDOW_SECONDS
+    )
+    try:
+        collect_changes(db, since=cutoff, limit=1)
+    except Exception:  # noqa: BLE001 - reported without leaking internals
+        return SubsystemStatus(
+            name="Real-time Connection",
+            status="UNAVAILABLE",
+            details="Live change-feed query failed",
+            last_checked_at=now,
+        )
+    return SubsystemStatus(
+        name="Real-time Connection",
+        status="HEALTHY",
+        details="Live change feed responding",
         last_checked_at=now,
     )
 
@@ -106,27 +208,6 @@ class HealthService:
 
         subsystems = {}
 
-        # --- Database -----------------------------------------------------
-        # A failed probe is reported generically; the driver error (which can
-        # contain a connection string / credentials) stays in the server log.
-        db_status: HealthStatus = "HEALTHY"
-        db_details = "Reachable"
-        try:
-            db.execute(text("SELECT 1")).fetchone()
-        except Exception:  # noqa: BLE001 - reported without leaking internals
-            db_status = "UNAVAILABLE"
-            db_details = "Database probe failed"
-
-        subsystems["database"] = SubsystemStatus(
-            name="Database",
-            status=db_status,
-            details=db_details,
-            last_checked_at=now,
-        )
-
-        # --- Detection engine ---------------------------------------------
-        subsystems["detection_engine"] = _detection_engine_status(now)
-
         # --- Backend API --------------------------------------------------
         # Reaching this handler means the process is serving requests.
         subsystems["backend_api"] = SubsystemStatus(
@@ -136,39 +217,45 @@ class HealthService:
             last_checked_at=now,
         )
 
-        # --- Event collectors (inferred) ----------------------------------
-        subsystems["event_collector"] = _collector_status(now)
+        # --- Database (timed probe; failure reason stays in the log) ------
+        subsystems["database"] = _probe_database(db, now)
 
-        # --- Real-time connection & notifications -------------------------
-        # Honest "N/A": BruteForceGuard has no WebSocket push channel and no
-        # notification/alerting integration, so there is nothing to probe.
-        subsystems["realtime_connection"] = SubsystemStatus(
-            name="Real-time Connection",
-            status="N/A",
-            details="No push channel in this version (dashboard polls the API)",
-            last_checked_at=now,
-        )
+        # --- Detection engine ---------------------------------------------
+        subsystems["detection_engine"] = _detection_engine_status(now)
+
+        # --- Event collectors (inferred from ingestion recency) -----------
+        subsystems["event_collector"] = _collector_status(db, now)
+
+        # --- Real-time connection (the live feed query, executed) ---------
+        subsystems["realtime_connection"] = _realtime_status(db, now)
+
+        # --- Notifications -------------------------------------------------
+        # No notifier exists in this deployment, so the honest answer is
+        # UNAVAILABLE with the reason spelled out — never a fabricated
+        # "healthy".  The subsystem is optional, so it never degrades the
+        # overall roll-up below.
         subsystems["notifications"] = SubsystemStatus(
             name="Notifications",
-            status="N/A",
-            details="No notification subsystem configured",
+            status="UNAVAILABLE",
+            details="No notification subsystem is present in this deployment",
             last_checked_at=now,
         )
 
         # --- Overall ------------------------------------------------------
-        # Only the subsystems the product actually depends on roll up into the
-        # overall status; "N/A" features never degrade it.
-        critical = [
-            subsystems["database"].status,
-            subsystems["backend_api"].status,
-            subsystems["detection_engine"].status,
-        ]
-        if "UNAVAILABLE" in critical:
-            overall: HealthStatus = "UNAVAILABLE"
-        elif "DEGRADED" in critical:
-            overall = "DEGRADED"
-        else:
-            overall = "HEALTHY"
+        # Worst state across the subsystems the product depends on; the
+        # optional (absent) notification subsystem is excluded.
+        severity = {"HEALTHY": 0, "DEGRADED": 1, "UNAVAILABLE": 2}
+        required = (
+            "backend_api",
+            "database",
+            "detection_engine",
+            "event_collector",
+            "realtime_connection",
+        )
+        overall: HealthStatus = max(
+            (subsystems[key].status for key in required),
+            key=severity.__getitem__,
+        )
 
         # --- Operational metrics ------------------------------------------
         data = system_metrics.get_all_metrics()

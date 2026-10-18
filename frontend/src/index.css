@@ -899,6 +899,32 @@ table.neo-table {
 .health.down .dot { background: var(--danger); box-shadow: 0 0 6px rgba(248, 113, 113, 0.7); }
 .health .updated { color: var(--text-muted); margin-left: 10px; }
 
+/* Live-feed connection status (cursor-poll) next to system health. */
+.topbar-status { display: flex; align-items: center; gap: 14px; }
+.live-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: var(--text-muted);
+}
+.live-status.ok { color: var(--success); }
+.live-status.pending { color: #d97706; }
+.live-status.down { color: var(--danger); }
+.live-status__retry {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.live-status__retry:hover { background: rgba(0, 0, 0, 0.06); }
+
 .page-section-title {
   font-size: 11px;
   font-weight: 600;
@@ -1227,6 +1253,7 @@ table.data tbody tr:hover { background: #fafcfc; }
   color: var(--text-secondary);
 }
 .system-health__summary--ok { color: var(--success); }
+.system-health__summary--degraded { color: #d97706; }
 .system-health__summary--error { color: var(--danger); }
 .system-health__summary--unknown { color: var(--text-muted); }
 
@@ -1256,6 +1283,7 @@ table.data tbody tr:hover { background: #fafcfc; }
 .status-pill--ok { color: var(--success); background: #eaf7f1; }
 .status-pill--error { color: var(--danger); background: #fff0ef; }
 .status-pill--unknown { color: var(--text-muted); background: #f4f6f7; }
+.status-pill--degraded { color: #d97706; background: #fdf3e7; }
 
 .system-health__footer {
   display: flex;
@@ -1269,6 +1297,23 @@ table.data tbody tr:hover { background: #fafcfc; }
   font-size: 10px;
 }
 .system-health__footer .neo-button { padding: 6px 10px; font-size: 11px; }
+
+/* System Status page (dedicated health surface, /status). */
+.status-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0 2px; }
+.status-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.status-intro {
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+.status-value-hint { display: block; font-size: 10px; color: var(--text-muted); text-align: right; }
 
 @media (max-width: 900px) {
   .dashboard-grid--overview { grid-template-columns: 1fr; }
@@ -1878,4 +1923,76 @@ table.data tbody tr:hover { background: #fafcfc; }
   .alert-panel__sheet { width: 100%; }
   .alert-panel__actions .neo-button { flex: 1 1 auto; justify-content: center; }
 }
+
+
+/* ------------------ Runtime configuration editor (Settings) ------------- */
+.config-editor { display: block; }
+
+.config-meta {
+  display: block;
+  margin: 4px 0 14px;
+  color: var(--text-muted);
+}
+
+/* Groups of related settings: one fieldset per service plus shared rules. */
+.config-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.config-group {
+  border: 1px solid #e4e9eb;
+  border-radius: var(--radius-sm);
+  padding: 14px 14px 12px;
+  margin: 0;
+  min-width: 0;
+}
+
+.config-group__legend {
+  padding: 0 6px;
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.config-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+.config-field:last-child { margin-bottom: 0; }
+
+.config-field__label { color: var(--text-primary); font-size: 11px; font-weight: 600; }
+.config-field .neo-input { width: 100%; }
+.config-field__hint { margin: 0; color: var(--text-muted); font-size: 10px; line-height: 1.45; }
+.config-field__error { margin: 0; color: var(--danger); font-size: 10px; font-weight: 600; line-height: 1.45; }
+.config-field--invalid .neo-input { outline: 1px solid var(--danger); }
+
+/* Save / cancel / reset row under the field grid. */
+.config-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid #eef2f3;
+}
+
+.config-actions__hint { color: var(--text-muted); font-size: 10px; margin-left: auto; }
+
+/* Deferred (not-in-this-version) categories, listed as evidence rows. */
+.config-deferred-intro { margin: 0 0 12px; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+
+.deferred-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+
+.deferred-item {
+  border: 1px dashed #dfe5e7;
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+}
+
+.deferred-item__head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.deferred-item__label { color: var(--text-primary); font-size: 12px; font-weight: 600; }
+.deferred-item__key { color: var(--text-muted); }
+.deferred-item__reason { margin: 4px 0 0; color: var(--text-secondary); font-size: 11px; line-height: 1.5; }
 

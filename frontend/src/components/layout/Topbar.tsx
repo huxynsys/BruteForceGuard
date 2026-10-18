@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom'
 import { useApi, POLL_INTERVAL } from '../../hooks/useApi'
 import { fetchHealth } from '../../api/dashboard'
+import LiveStatusIndicator from './LiveStatusIndicator'
 
 const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
   '/': { title: 'Security Overview', subtitle: 'Real-time authentication threat monitoring' },
@@ -42,16 +43,19 @@ export default function Topbar() {
         <div className="topbar-sub">{page.subtitle}</div>
       </div>
 
-      <div
-        className={`health ${healthy ? 'ok' : 'down'}`}
-        role="status"
-        aria-live="polite"
-      >
-        <span className="dot" aria-hidden="true" />
-        {healthy ? 'SYSTEM HEALTHY' : 'DISCONNECTED'}
-        {lastUpdated && (
-          <span className="updated">Last updated: {formatTime(lastUpdated)}</span>
-        )}
+      <div className="topbar-status">
+        <LiveStatusIndicator />
+        <div
+          className={`health ${healthy ? 'ok' : 'down'}`}
+          role="status"
+          aria-live="polite"
+        >
+          <span className="dot" aria-hidden="true" />
+          {healthy ? 'SYSTEM HEALTHY' : 'DISCONNECTED'}
+          {lastUpdated && (
+            <span className="updated">Last updated: {formatTime(lastUpdated)}</span>
+          )}
+        </div>
       </div>
     </header>
   )

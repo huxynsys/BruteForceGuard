@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { useApi } from '../hooks/useApi'
+import { useLiveRefresh } from '../hooks/useLive'
 import { fetchSession, closeSession } from '../api/sessions'
 import { LoadingState, ErrorState } from '../components/ui/States'
 import SessionDetails from '../components/sessions/SessionDetails'
@@ -13,6 +14,13 @@ export default function SessionDetailPage() {
   )
   const [closing, setClosing] = useState(false)
   const [closeError, setCloseError] = useState<string | null>(null)
+
+  // A session keeps accumulating correlated events while it is active, so
+  // refetch it whenever the session or event stream moves.
+  useLiveRefresh({
+    sections: ['sessions', 'events'],
+    onChange: refresh,
+  })
 
   const handleClose = useCallback(async () => {
     if (!id) return

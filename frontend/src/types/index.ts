@@ -258,6 +258,47 @@ export interface ReadinessStatus {
   detail?: string
 }
 
+/**
+ * Tri-state health of one backend subsystem (`GET /health/status`).
+ *
+ * `HEALTHY` — working; `DEGRADED` — working but impaired (stale input, slow
+ * probe, missing detectors); `UNAVAILABLE` — cannot perform its required
+ * work. The page renders these verdicts verbatim and never invents its own.
+ */
+export type SubsystemHealth = 'HEALTHY' | 'DEGRADED' | 'UNAVAILABLE'
+
+/** One subsystem row of the system-status payload. */
+export interface SubsystemStatus {
+  name: string
+  status: SubsystemHealth
+  details: string | null
+  last_checked_at: string | null
+}
+
+/**
+ * Operational counters sampled by `GET /health/status`.
+ *
+ * All counters are process-local (reset on backend restart) and moved by
+ * the real ingestion pipeline — they are never synthesized.
+ */
+export interface OperationalMetrics {
+  last_event_received: string | null
+  events_processed_total: number
+  events_per_second: number
+  alerts_generated_total: number
+  processing_errors_total: number
+  /** Always 0 here: event processing is synchronous — there is no queue. */
+  queue_depth: number
+}
+
+/** Full payload of the authenticated system-status surface. */
+export interface SystemStatusResponse {
+  overall_status: SubsystemHealth
+  subsystems: Record<string, SubsystemStatus>
+  metrics: OperationalMetrics
+  last_updated_at: string
+}
+
 /** Analyst triage lifecycle of an alert (`alerts.status` in the backend). */
 export type AlertStatus =
   | 'open'

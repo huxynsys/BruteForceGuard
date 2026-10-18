@@ -18,11 +18,22 @@ class SystemMetrics:
         }
 
     def get_all_metrics(self) -> Dict[str, Any]:
+        """Snapshot the counters, closing the EPS aggregation window.
+
+        ``events_per_second`` measures the interval since the previous read
+        (the reporting cadence of ``GET /health/status``), so it reflects
+        recent throughput instead of an average diluted by uptime.  The
+        cumulative totals are never reset.
+        """
         with self._lock:
-            # Calculate events_per_second dynamically
             current_time = time.monotonic()
             elapsed_time = current_time - self._metrics["_interval_start_time"]
-            events_per_second = self._metrics["_events_processed_interval"] / elapsed_time if elapsed_time > 0 else 0.0
+            interval_events = self._metrics["_events_processed_interval"]
+            events_per_second = interval_events / elapsed_time if elapsed_time > 0 else 0.0
+
+            # Close the window: the next read measures the next interval.
+            self._metrics["_events_processed_interval"] = 0
+            self._metrics["_interval_start_time"] = current_time
 
             # Create a copy to avoid external modification
             metrics_copy = self._metrics.copy()
@@ -30,6 +41,11 @@ class SystemMetrics:
             metrics_copy.pop("_events_processed_interval")
             metrics_copy.pop("_interval_start_time")
             return metrics_copy
+
+    def last_event_received_at(self) -> datetime.datetime | None:
+        """Timestamp of the last ingested event (``None`` since startup)."""
+        with self._lock:
+            return self._metrics["last_event_received"]
 
     def seconds_since_last_event(self) -> float | None:
         """Seconds since the last event, or ``None`` when none was received."""

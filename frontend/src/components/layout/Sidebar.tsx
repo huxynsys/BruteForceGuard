@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router-dom'
 import {
+  Activity,
   LayoutDashboard,
   ScrollText,
   AlertTriangle,
@@ -41,6 +42,16 @@ export default function Sidebar() {
 
       <div className="nav-spacer" />
       <div className="nav-divider" />
+
+      <NavLink
+        to="/status"
+        className={({ isActive }) =>
+          isActive ? 'nav-item active' : 'nav-item'
+        }
+      >
+        <Activity size={16} aria-hidden />
+        System Status
+      </NavLink>
 
       <NavLink
         to="/settings"

@@ -61,6 +61,22 @@ describe('request credential selection', () => {
     })
   })
 
+  it('routes the runtime configuration API to the role-gated triage token', () => {
+    // Admin-only routes: load, versioned save and reset all resolve the
+    // caller's role from the token, exactly like the audit log.
+    expect(isRoleGatedRequest('get', '/api/v1/config/')).toBe(true)
+    expect(isRoleGatedRequest('put', '/api/v1/config/')).toBe(true)
+    expect(isRoleGatedRequest('post', '/api/v1/config/reset')).toBe(true)
+    expect(selectAuthCredentials('get', '/api/v1/config/', BOTH_TOKENS)).toEqual({
+      token: 'triage-token',
+      user: 'analyst-1',
+    })
+    expect(selectAuthCredentials('put', '/api/v1/config/', BOTH_TOKENS)).toEqual({
+      token: 'triage-token',
+      user: 'analyst-1',
+    })
+  })
+
   it('routes alert triage writes to the role-gated triage token', () => {
     expect(selectAuthCredentials('patch', '/api/v1/alerts/7', BOTH_TOKENS)).toEqual({
       token: 'triage-token',

@@ -7,9 +7,10 @@
 > the source first. When you change architecture, commands, contracts or
 > conventions, UPDATE THIS FILE.
 >
-> Last verified: **2026-10-06, commit `9584f34`** (`main` == `origin/main`,
-> working tree clean). Backend **541 tests pass**, frontend **152 tests
-> pass**.
+> Last verified: **2026-10-14**. `main` == `origin/main` at `9584f34`; the
+> working tree carries the (uncommitted) runtime-configuration editor and
+> live change-feed feature. Backend **553 tests pass**, frontend **186
+> tests pass**.
 
 ---
 
@@ -76,8 +77,11 @@ POST /api/v1/events/          (collector or manual client; UNAUTHENTICATED by de
   └─ 5. return AuthEventResponse (the created event)
 ```
 
-Then reads flow: REST API (`require_reader` / admin deps) → React dashboard
-(`useApi` polling, 8 s `POLL_INTERVAL`).
+Then reads flow: REST API (`require_reader` / admin deps) → React dashboard.
+Pages learn *what changed* from the cursor-based live feed
+(`GET /api/v1/live/updates`, polled by the frontend `liveConnection` store,
+§18.1.3) and re-read only the endpoints they show; `useApi` (8 s
+`POLL_INTERVAL`) still backs first loads, filter changes and health probes.
 
 ### Project development phases (see `docs/`)
 
@@ -94,10 +98,10 @@ Then reads flow: REST API (`require_reader` / admin deps) → React dashboard
 ## 2. Golden rules for AI work on this repo
 
 1. **Run tests after any change.** Backend:
-   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (541 passed,
-   ~113 s). Frontend: `cd frontend && npm run test -- --run` (152 passed,
-   ~87 s). Both must stay green. **There is no CI — the test suites ARE the
-   gate.**
+   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (553 passed,
+   ~127 s). Frontend: `cd frontend && npm run test -- --run` (186 passed;
+   `npx vitest run --pool=threads` if the default pool times out). Both
+   must stay green. **There is no CI — the test suites ARE the gate.**
 2. **Backend tests run against in-memory SQLite**, never PostgreSQL.
    `backend/tests/conftest.py` registers compile shims:
    `@compiles(INET, "sqlite") → "VARCHAR(50)"` and
@@ -187,18 +191,19 @@ own `requirements.txt`).
 # ---------- Backend ----------
 # NOTE: the venv is at the REPO ROOT (.venv), run from backend/ with ..\ prefix
 cd backend
-..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 541 passed ~113s
+..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 553 passed ~127s
 ..\.venv\Scripts\python.exe -m pytest tests/test_system_config_api.py -q
 ..\.venv\Scripts\python.exe -m pytest -q -k "detector"      # filter by name
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ..\.venv\Scripts\python.exe -m alembic upgrade head          # apply migrations
 ..\.venv\Scripts\python.exe -m alembic current               # show revision
-..\.venv\Scripts\python.exe -m alembic revision -m "0009_desc"  # new migration
+..\.venv\Scripts\python.exe -m alembic revision -m "0010_desc"  # new migration
 
 # ---------- Frontend ----------
 cd frontend
 npm install
-npm run test -- --run          # vitest run: 152 passed ~87s
+npm run test -- --run          # vitest run: 212 passed
+npx vitest run --pool=threads # fallback when the default pool times out
 npm run test:watch             # watch mode
 npm run build                  # tsc -b && vite build
 npm run lint                   # eslint .
@@ -250,7 +255,7 @@ BruteForceGuard/
 │   ├── requirements.txt         pinned prod deps
 │   ├── requirements-dev.txt     pytest + httpx only
 │   ├── alembic.ini, alembic_baseline.py
-│   ├── alembic/versions/        0001..0008 (see §17)
+│   ├── alembic/versions/        0001..0009 (see §17)
 │   ├── app/
 │   │   ├── main.py              FastAPI app: lifespan (optional create_all,
 │   │   │                        bootstrap admin, load_config_into_tuning),
@@ -260,20 +265,23 @@ BruteForceGuard/
 │   │   ├── api/                 deps.py (Principal + require_*), events,
 │   │   │                        alerts, attack_sessions, auth, users,
 │   │   │                        dashboard, health, intelligence, audit,
-│   │   │                        config, v1/endpoints/blacklist.py
+│   │   │                        config, live, v1/endpoints/blacklist.py
 │   │   ├── core/                config.py (Settings), detection_config.py
 │   │   │                        (thresholds + RuntimeTuning), security.py
-│   │   │                        (PBKDF2), logging.py, trusted_sources.py
+│   │   │                        (PBKDF2), logging.py, trusted_sources.py,
+│   │   │                        metrics.py (system_metrics counters)
 │   │   ├── crud/blacklist.py    blacklist CRUD (middleware + API)
 │   │   ├── db/database.py       engine (pool_pre_ping), SessionLocal, Base, get_db
 │   │   ├── models/              AuthEvent, Alert+AlertStatusHistory,
 │   │   │                        AttackSession, ThreatIndicator, User+AuthSession,
 │   │   │                        SecurityAuditLog, SystemConfig, BlacklistedIP
-│   │   ├── schemas/             Pydantic request/response models (§9, §16)
-│   │   ├── services/            see table below
+│   │   ├── schemas/             Pydantic request/response models (§9, §16);
+│   │   │                        live.py = LiveUpdatesResponse feed contract
+│   │   ├── services/            see table below; live_service.py =
+│   │   │                        collect_changes() cursor-delta query
 │   │   ├── intelligence/        Phase 7 package (see §13)
 │   │   └── utils/ip_utils.py
-│   └── tests/                   40 files, 541 tests (+ performance/, reliability/)
+│   └── tests/                   42 files, 564 tests (+ performance/, reliability/)
 │
 ├── frontend/                    vite.config.ts (build + vitest config), .env
 │   └── src/                     see §18
@@ -303,6 +311,7 @@ BruteForceGuard/
 | `audit_service.py` | `AuditService.record()`, `record_auth_failure()`, secret sanitizer, `client_ip()` |
 | `event_service.py` | `create_event` (insert+commit+refresh), `get_events`, `get_event` |
 | `correlation_service.py` | related-events helpers (`get_events_by_source_ip/username`, `find_related_alerts`) |
+| `health_service.py` | `HealthService.get_system_status()` — tri-state subsystem probes (DB/collector/realtime) + metrics roll-up for `/health/status` (§9.2) |
 
 ## 6. End-to-end data flow
 
@@ -334,7 +343,15 @@ BruteForceGuard/
 
 ### Reads (dashboard / alerts / sessions)
 
-Frontend `useApi` fetcher (8 s polling, paused when tab hidden) → axios
+Frontend pages subscribe to the live change feed — a single app-wide,
+visibility-gated cursor poll of `GET /api/v1/live/updates` (5 s steady
+state, exponential backoff + jitter up to 60 s on failure) run by
+`lib/liveConnection.ts` — and `useLiveRefresh({sections, onChange})`
+re-reads a page's authoritative endpoint only when a stream it shows
+moved (§18.1.3). The feed carries only ids/timestamps/counts, never row
+payloads, so nothing renders from it directly; first loads, filter/page
+changes and system-health probes still go through `useApi` (8 s polling,
+paused when the tab is hidden) → axios
 instance (`client.ts` attaches token by request type) → router with
 `require_reader` (any authenticated principal) or admin deps → service →
 Pydantic response model. Filters/pagination are **server-side**
@@ -555,7 +572,7 @@ only** (`docs_url=None` when `APP_ENV=production`).
 
 | Router | Prefix | Registered notes |
 |---|---|---|
-| health | *(none)* | `GET /health`, `GET /health/ready` |
+| health | *(none)* | `GET /health` (liveness), `GET /health/ready` (readiness), `GET /health/status` (authenticated, `require_reader`) |
 | auth | `/api/v1/auth` | login/logout/me |
 | users | `/api/v1/users` | admin only |
 | events | `/api/v1/events` | ingestion + reads |
@@ -565,6 +582,7 @@ only** (`docs_url=None` when `APP_ENV=production`).
 | intelligence | `/api/v1/intelligence` | Phase 7 reads + admin indicator writes |
 | audit | `/api/v1/audit` | admin reads |
 | config | `/api/v1/config` | admin runtime config |
+| live | `/api/v1/live` | near-real-time change feed (`require_reader`) |
 | blacklist | `/api/v1` + `/blacklist` | → `/api/v1/blacklist` |
 
 ### 9.2 Endpoint-by-endpoint
@@ -661,8 +679,47 @@ Query: `skip` (0), `limit` 1–500 (100), `action` ≤100, `user` ≤255,
   against the blocklist → **403** "Your IP address is blacklisted"
   (invalid client IP logged as warning, never blocks).
 
-**Health** (`health.py`): `GET /health` liveness (never touches DB),
-`GET /health/ready` readiness (config + DB).
+**Live change feed** (`live.py`): `GET /api/v1/live/updates?since=<ISO
+instant>&limit=1-50` → `LiveUpdatesResponse`, `require_reader`. One range
+pass over the five streams the dashboard follows (new `events`, new
+`alerts`, alert `status_changes`, `sessions`, `blacklist` edits) since
+the cursor; `server_time` becomes the next cursor. A 5 s overlap window
+behind the cursor is re-delivered on purpose (transactions committing
+just before a response would otherwise be lost forever) — clients
+de-duplicate by identity, which the frontend `liveConnection` store
+does. Per-section caps flag `truncated` so clients fully re-read a view
+instead of merging a partial delta; `totals` lets deletions (blocklist
+removals) surface as a total change. Polling with a cursor instead of
+WebSockets/SSE is deliberate (sync handlers = a pinned threadpool thread
++ DB session per held connection; multi-worker fan-out would need an
+external bus) — see the module docstring in `api/live.py`. Backed by the
+range indexes from migration `0009_live_change_indexes`.
+
+**Health** (`health.py`):
+- `GET /health` — **liveness**: the API process is running; never touches
+  the database; public (orchestrator probe), returns service + version only.
+- `GET /health/ready` — **readiness**: risk config validates and `SELECT 1`
+  answers; **503** `not_ready` with a fixed, non-leaking reason (no
+  connection strings/credentials/tracebacks ever); public.
+- `GET /health/status` — **authenticated** (`require_reader`) operator
+  surface behind the System Status page → `SystemStatusResponse
+  {overall_status, subsystems, metrics, last_updated_at}`. Every subsystem
+  uses the strict tri-state `HEALTHY|DEGRADED|UNAVAILABLE`, derived from a
+  real probe: Backend API (this handler is serving), Database (timed
+  `SELECT 1`: slow >250 ms → DEGRADED, failure → UNAVAILABLE, reason stays
+  in the log), Detection Engine (no rules → UNAVAILABLE, missing detector →
+  DEGRADED, else rule count), Event Collector (freshest ingested event =
+  newer of DB `max(created_at)` and the process receipt clock; stale >1 h or
+  never → DEGRADED with the exact reason), Real-time Connection (the live
+  change-feed query is actually executed; failure → UNAVAILABLE), and
+  Notifications (UNAVAILABLE — no notifier exists; honest, and excluded
+  from the roll-up as an optional subsystem). `metrics` carries the
+  process-local counters wired into the ingestion pipeline:
+  `last_event_received`, `events_processed_total`,
+  `events_per_second` (window closes on each status read), 
+  `alerts_generated_total`, `processing_errors_total` (detector +
+  enrichment failures), `queue_depth = 0` (synchronous pipeline — no
+  queue exists).
 
 ## 10. Authentication & RBAC
 
@@ -1020,10 +1077,16 @@ Design rules (schema module docstring — authoritative):
 - `REDACTED_PLACEHOLDER` (config_service) — defensive echo constant;
   tests import it.
 
-**There is NO frontend config editor.** The Settings page only shows
-connection info + live session stats. Configuration is API-only; the
-frontend reads thresholds via `detection_rule` on alert responses.
-"Add a config UI" would be a NEW feature (host it on the Settings page).
+**Frontend config editor (Settings page).** `pages/Settings.tsx` embeds
+`components/settings/ConfigEditor.tsx`, wired through `api/config.ts`
+(`fetchRuntimeConfig` / `saveRuntimeConfig` / `resetRuntimeConfig`) and
+`lib/config.ts` (pure validation helpers; bounds mirror the backend schema).
+It loads the effective profile, validates each number client-side, saves
+through the versioned `PUT` (409 → "reload and retry" message), restores
+defaults via the reset modal, and renders `deferred_sections` as explicit
+"not available in this version" rows. `/api/v1/config/` requests are
+role-gated in `client.ts` (triage token, same as audit reads) because every
+config route requires the admin role server-side.
 
 ## 16. Data models (full column reference)
 
@@ -1171,14 +1234,15 @@ Revision chain (filename = revision id, `down_revision` chained):
 0005_alert_lifecycle              status columns + alert_status_history
 0006_security_audit_log           audit table + immutability TRIGGERS
 0007_users_rbac                   users + auth_sessions (+ role CHECK)
-0008_system_config                system_config singleton  ← CURRENT HEAD
+0008_system_config                system_config singleton
+0009_live_change_indexes          live-feed cursor indexes          ← CURRENT HEAD
 ```
 
 **Adding a schema change:**
 1. Edit/add the model (dual-dialect safe: `INET`/`JSONB` only for PG
    types, or add a conftest shim for any new PG-only type).
 2. From `backend/`: `..\.venv\Scripts\python.exe -m alembic revision -m
-   "0009_description"`; set `revision`/`down_revision`; implement BOTH
+   "0010_description"`; set `revision`/`down_revision`; implement BOTH
    `upgrade()` and `downgrade()`.
 3. Conventions: module docstring explaining WHY + revision ids;
    `DateTime(timezone=True)` + `server_default=sa.func.now()` for
@@ -1208,22 +1272,36 @@ frontend/src/
 │   ├── alerts.ts           fetchAlerts, fetchAlertsPage, fetchAlert,
 │   │                       updateAlertStatus, fetchAlertHistory
 │   ├── events.ts sessions.ts dashboard.ts intelligence.ts audit.ts
-│   │   blacklist.ts        typed fetchers per domain
+│   │   blacklist.ts config.ts live.ts  typed fetchers per domain
+│   │   (config.ts = fetchRuntimeConfig/saveRuntimeConfig/
+│   │   resetRuntimeConfig; live.ts = fetchLiveUpdates cursor feed)
 │   └── api.test.ts client.test.ts   unit tests for pure helpers
 ├── hooks/useApi.ts         useApi<T>(fetcher, intervalMs?, refetchKey?);
 │                           POLL_INTERVAL = 8000; polling pauses when
 │                           document.hidden; refresh() manual refetch
+│   useLive.ts              useLiveStatus + useLiveRefresh (bindings to
+│                           the shared liveConnection store, §18.1.3)
 ├── lib/
 │   ├── alerts.ts           lifecycle mirror (CLOSED_STATUSES,
 │   │                       ACTIVE_STATUSES, TriageRole, transitions) +
 │   │                       failedAttempts() reading failure_count|failed_attempts
 │   ├── risk.ts             risk/reputation level helpers + CSS classes
+│   ├── config.ts           runtime-configuration helpers: field specs +
+│   │                       bounds mirroring the backend schema,
+│   │                       validateConfigDraft, configsEqual,
+│   │                       deferred-section labels/reasons
+│   ├── liveConnection.ts    shared live-change-feed store: one timer
+│   │                       app-wide, backoff + reconnect, identity
+│   │                       dedupe, subscriber notify (+ .test.ts)
 │   ├── detectionLabels.ts / labels.ts / format.ts / audit.ts
 ├── types/                  alert/event/session/dashboard/intelligence/index
 │                           .ts — TS mirrors of backend Pydantic responses
+│                           (config.ts = RuntimeConfigData,
+│                           SystemConfigResponse mirrors,
+│                           live.ts = LiveUpdatesResponse + sections)
 ├── pages/                  DashboardPage, Events, Alerts, AlertDetail,
 │                           Sessions, SessionDetail, Analytics,
-│                           IPManagement, AuditLog, Settings (+ tests)
+│                           IPManagement, AuditLog, Settings, SystemStatus (+ tests)
 ├── components/
 │   ├── alerts/             AlertTable (rows/filters/selection/actions),
 │   │                       AlertDetailPanel (explanation, risk, MITRE,
@@ -1232,21 +1310,28 @@ frontend/src/
 │   ├── intelligence/       RiskScore, RiskFactors, ReputationPanel,
 │   │                       MitreTechnique, ThreatIntelBadge
 │   ├── audit/AuditLogTable
-│   ├── layout/             Layout, Sidebar, Topbar
+│   ├── settings/           ConfigEditor (runtime detection-configuration
+│   │                       editor for /api/v1/config/, + tests)
+│   ├── layout/             Layout, Sidebar, Topbar, LiveStatusIndicator
 │   └── ui/                 StatCard, SeverityBadge, Cards, States
 └── test/                   setup.ts (jest-dom), fixtures.ts
 ```
 
 ### 18.1.1 Frontend API client (`api/client.ts`)
 
-- **Base URL:** Reads `VITE_API_BASE_URL` from `.env.development` (default
-  `/api`) or `.env.production` (default `https://api.bruteforceguard.com`).
-- **Credentials:** Intercepts every request to add `Authorization: Bearer
-  <token>` if a token is present in `localStorage` (`AUTH_TOKEN_KEY`). Login
-  response sets this token; logout/401/403 clears it.
-- **Error handling:** Global interceptor catches 401/403 to trigger logout (e.g.,
-  expired session). It also provides a structured `ApiError` schema for frontend
-  error handling.
+- **Base URL:** `resolveApiBaseUrl()` — `VITE_API_BASE_URL` when set,
+  otherwise the direct backend origin in dev and same-origin in production
+  builds.
+- **Credentials (env-backed, no localStorage):** two pairs —
+  `VITE_IP_MANAGEMENT_TOKEN` (default for IP-management calls) and
+  `VITE_ALERT_TRIAGE_TOKEN` (+`VITE_ALERT_TRIAGE_ROLE` = admin|analyst).
+  `isRoleGatedRequest()` routes alert-triage writes
+  (`PATCH /api/v1/alerts/{id}`), audit reads (`GET /api/v1/audit/`) and ALL
+  runtime-configuration requests (`/api/v1/config/`) to the role-bound
+  triage token; everything else gets the IP-management token. A deployment
+  with only one token falls back to it for both groups.
+- **X-User-Id:** every authenticated request carries the acting user id
+  (audited server-side).
 
 ### 18.1.2 Data fetching hook (`hooks/useApi.ts`)
 
@@ -1260,7 +1345,43 @@ frontend/src/
 - **Dependencies:** `refetchKey` acts as a dependency array; changing it will
   trigger a refetch. This is useful for refreshing data when filters or query
   parameters change.
-- **States:** Returns `data`, `isLoading`, `error`, `refresh`, `isPolling`.
+- **States:** Returns `data`, `loading`, `error`, `lastUpdated`, `refresh`.
+
+### 18.1.3 Live change feed (`lib/liveConnection.ts` + `hooks/useLive.ts`)
+
+- **Transport decision:** cursor-based polling, *not* WebSockets/SSE —
+  every backend handler is synchronous `def` (a held connection would pin
+  a threadpool thread **and** a DB session per connected tab), and
+  multi-worker deployments would need an external fan-out bus. See the
+  rationale in `api/live.py`'s module docstring (§9.2).
+- **Contract:** `GET /api/v1/live/updates?since=<cursor>` answers "what
+  changed?" with ids/timestamps/counts only — never row payloads
+  (`types/live.ts` mirrors `schemas/live.py`). Sections: `events`,
+  `alerts_new`, `alerts_status`, `sessions`, `blacklist`.
+- **Lifecycle:** `Layout` calls `start()` once app-wide / `stop()` on
+  unmount — a single `setTimeout` loop (5 s steady state, one in-flight
+  guard) that pauses while the tab is hidden or the browser is offline
+  (`visibilitychange`/`online` resume instantly).
+- **Reconnect + backoff:** consecutive failures double the delay from 5 s
+  to a 60 s cap with jitter; status/`lastError` surface in the Topbar
+  `LiveStatusIndicator` pill (idle / connecting / connected /
+  reconnecting / error, with a manual retry).
+- **No duplicate refetches:** the server deliberately re-delivers a 5 s
+  overlap window behind the cursor; the store de-duplicates by identity
+  (`id`, plus `status_updated_at` for status transitions) in a bounded
+  5000-entry seen-set. Blocklist deletions are detected via `totals`.
+- **Consumers:** pages call `useLiveRefresh({sections, onChange})` and
+  re-read their *own* authoritative endpoint only when a section they
+  show moved — never a full-page reload, never rendering the feed
+  directly. Wired: Dashboard + Analytics (all five sections), Events
+  (`events`, `alerts_new`, `alerts_status`, `sessions`), Alerts
+  (`alerts_new`, `alerts_status`), AlertDetail (`alerts_status`),
+  Sessions + SessionDetail (`sessions`, `events`), IPManagement
+  (`blacklist`). First loads, filter changes and system-health probes
+  stay on `useApi`.
+- **Tests:** `lib/liveConnection.test.ts` — backoff/reconnect, identity
+  dedupe across overlap, lifecycle (start/stop idempotence), visibility
+  and online gating, truncation handling.
 
 ## 19. Testing deep dive
 
@@ -1397,10 +1518,17 @@ frontend/src/
 
 ## 24. Current state & quality gates
 
-- **Git:** `main` branch, `9584f34` (verified as of 2026-10-06). Working tree is clean, no uncommitted changes, in sync with `origin/main`.
+- **Git:** `main` branch, `9584f34`; `origin/main` unchanged as of 2026-10-15,
+  working tree carries the (uncommitted) runtime-configuration editor, live
+  change-feed feature and System Status page.
 - **Tests:**
-  - Backend: **541 tests pass** (`backend/pytest` full suite, 113s).
-  - Frontend: **152 tests pass** (`frontend npm run test -- --run`, 87s).
+  - Backend: **564 tests pass** (`backend/pytest` full suite, ~3min), incl.
+    11 live-feed contract tests, live-index migration tests and 11 System
+    Status (`/health/status`) contract/counter tests.
+  - Frontend: **212 tests pass** (`npm run test -- --run --pool=threads`;
+    the default pool can time out worker startup on this machine), incl.
+    8 Settings/ConfigEditor flow tests, 12 config-helper tests, 13
+    `liveConnection` store tests and 7 System Status page tests.
 - **No TODOs/FIXMEs:** The codebase contains no explicit `TODO` or `FIXME` comments, indicating a complete state for the current feature set.
 - **Documentation:** `README.md` and `BRAIN.md` are up-to-date and reflect the current state.
 - **Known Gaps (from Phase 9 docs & my own review):**
@@ -1503,6 +1631,7 @@ This section summarizes key behavioral contracts and invariants that the system 
 10. **Single source of truth for schema:** Alembic migrations are the sole mechanism for database schema changes in production. `Base.metadata.create_all` is for dev only.
 11. **Event uniqueness:** Events are uniquely identified by `event_id` (UUID). The system does not attempt to deduplicate events based on content after ingestion; `event_id` handles this at the DB level.
 12. **Detection Rule Confidence Ladder:** Each detection rule increments a `confidence` score (e.g., 50 -> 65 -> 75 -> 85) based on repeated triggers, indicating escalating severity for persistent attacks. This ladder is hardcoded per rule in `detection_config.py`.
+13. **Live feed signals change, never content:** `GET /api/v1/live/updates` returns ids/timestamps/counts only — never row payloads — and intentionally re-delivers a short overlap window behind the cursor, so clients MUST de-duplicate by identity (`liveConnection.ts` does) and MUST re-read their own authoritative endpoints before showing data. No page may render from the feed alone.
 
 
 

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -12,6 +13,7 @@ import {
   History,
 } from 'lucide-react'
 import Topbar from './Topbar'
+import { liveConnection } from '../../lib/liveConnection'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -23,6 +25,13 @@ const NAV_ITEMS = [
 ]
 
 export default function Layout() {
+  // Start the single shared live-feed poll loop for the whole app; stop it on
+  // unmount so no timer or listener leaks. Pages subscribe to its changes.
+  useEffect(() => {
+    liveConnection.start()
+    return () => liveConnection.stop()
+  }, [])
+
   return (
     <div className="app">
       <nav className="sidebar" aria-label="Main navigation">

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import { fetchAlert } from '../api/alerts'
+import { useLiveRefresh } from '../hooks/useLive'
 import type { Alert } from '../types'
 import { detectionLabel, type Severity } from '../types'
 import RiskScore from '../components/intelligence/RiskScore'
@@ -36,6 +37,13 @@ export default function AlertDetail() {
   const [error, setError] = useState<string | null>(null)
   const [notFound, setNotFound] = useState(false)
   const [reloadTick, setReloadTick] = useState(0)
+
+  // Refetch this alert when its triage status transitions (e.g. another
+  // analyst acknowledged it) so the investigation view never shows stale state.
+  useLiveRefresh({
+    sections: ['alerts_status'],
+    onChange: () => setReloadTick((t) => t + 1),
+  })
 
   useEffect(() => {
     if (!id) return

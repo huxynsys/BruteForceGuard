@@ -295,12 +295,14 @@ export default function AlertDetailPanel({
         label: 'Acknowledge',
         status: 'acknowledged' as AlertStatus,
         can: canAcknowledge,
+        needsReason: false,
       },
       {
         key: 'investigate',
         label: 'Investigate',
         status: 'investigating' as AlertStatus,
         can: canInvestigate,
+        needsReason: false,
       },
       {
         key: 'resolve',
@@ -321,6 +323,7 @@ export default function AlertDetailPanel({
         label: 'Reopen',
         status: 'open' as AlertStatus,
         can: canReopen,
+        needsReason: false,
       },
     ] as const,
     [canAcknowledge, canInvestigate, canResolve, canFalsePositive, canReopen],

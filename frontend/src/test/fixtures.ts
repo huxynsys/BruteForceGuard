@@ -13,8 +13,13 @@ import type {
   EventGroupsPage,
   HealthStatus,
   ReadinessStatus,
+  SystemStatusResponse,
 } from '../types'
 import type { ReputationResult } from '../types/intelligence'
+import type {
+  RuntimeConfigData,
+  SystemConfigResponse,
+} from '../types/config'
 
 /** Shared API fixtures for component and flow tests. */
 
@@ -354,6 +359,64 @@ export const notReadyFixture: ReadinessStatus = {
   detail: 'database unavailable',
 }
 
+/**
+ * `GET /health/status` payload: the healthy steady state.
+ *
+ * Notifications stays honestly UNAVAILABLE (no notifier exists in this
+ * deployment) while every required subsystem is HEALTHY — mirroring the
+ * backend roll-up, which excludes the optional subsystem.
+ */
+export const systemStatusFixture: SystemStatusResponse = {
+  overall_status: 'HEALTHY',
+  subsystems: {
+    backend_api: {
+      name: 'Backend API',
+      status: 'HEALTHY',
+      details: 'Serving requests',
+      last_checked_at: '2026-10-15T09:59:58Z',
+    },
+    database: {
+      name: 'Database',
+      status: 'HEALTHY',
+      details: 'Reachable (3 ms round-trip)',
+      last_checked_at: '2026-10-15T09:59:58Z',
+    },
+    detection_engine: {
+      name: 'Detection Engine',
+      status: 'HEALTHY',
+      details: '8 detection rules compiled',
+      last_checked_at: '2026-10-15T09:59:58Z',
+    },
+    event_collector: {
+      name: 'Event Collector',
+      status: 'HEALTHY',
+      details: 'Last event 12s ago',
+      last_checked_at: '2026-10-15T09:59:58Z',
+    },
+    realtime_connection: {
+      name: 'Real-time Connection',
+      status: 'HEALTHY',
+      details: 'Live change feed responding',
+      last_checked_at: '2026-10-15T09:59:58Z',
+    },
+    notifications: {
+      name: 'Notifications',
+      status: 'UNAVAILABLE',
+      details: 'No notification subsystem is present in this deployment',
+      last_checked_at: '2026-10-15T09:59:58Z',
+    },
+  },
+  metrics: {
+    last_event_received: '2026-10-15T09:59:48Z',
+    events_processed_total: 12874,
+    events_per_second: 2.35,
+    alerts_generated_total: 132,
+    processing_errors_total: 0,
+    queue_depth: 0,
+  },
+  last_updated_at: '2026-10-15T10:00:00Z',
+}
+
 export const analyticsFixture: DashboardAnalytics = {
   activity: [
     { time: '2026-09-08T09:00', failure: 12, success: 4 },
@@ -444,4 +507,101 @@ export const auditLogPageFixture: AuditLogPage = {
 export const emptyAuditLogPageFixture: AuditLogPage = {
   items: [],
   total: 0,
+}
+
+/*
+ * Runtime configuration (`GET/PUT /api/v1/config/`, `POST /config/reset`).
+ *
+ * The profile mirrors the engine defaults built by the backend's
+ * `RuntimeConfigData()` (`app/schemas/system_config.py`), so tests exercise
+ * the same shape the API produces, including `deferred_sections` for the
+ * categories the detection engine cannot consume.
+ */
+
+export const runtimeConfigFixture: RuntimeConfigData = {
+  detection: {
+    services: {
+      ssh: {
+        failure_threshold: 5,
+        window_seconds: 300,
+        password_spray_users: 5,
+        distributed_ips: 3,
+        credential_stuffing_users: 10,
+        credential_stuffing_failures: 20,
+      },
+      rdp: {
+        failure_threshold: 5,
+        window_seconds: 300,
+        password_spray_users: 5,
+        distributed_ips: 3,
+        credential_stuffing_users: 10,
+        credential_stuffing_failures: 20,
+      },
+      web: {
+        failure_threshold: 10,
+        window_seconds: 300,
+        password_spray_users: 5,
+        distributed_ips: 3,
+        credential_stuffing_users: 10,
+        credential_stuffing_failures: 20,
+      },
+      api: {
+        failure_threshold: 20,
+        window_seconds: 300,
+        password_spray_users: 5,
+        distributed_ips: 3,
+        credential_stuffing_users: 10,
+        credential_stuffing_failures: 20,
+      },
+    },
+    rules: {
+      failed_then_success_minimum_failures: 3,
+      failed_then_success_window_seconds: 300,
+      credential_stuffing_window_seconds: 600,
+      low_and_slow_minimum_failures: 10,
+      low_and_slow_window_seconds: 3600,
+      low_and_slow_minimum_active_intervals: 5,
+    },
+    session_correlation_timeout_seconds: 600,
+  },
+}
+
+/** Configuration categories the engine cannot consume (absent by design). */
+export const deferredSectionsFixture: string[] = [
+  'detection.alert_lockout_duration',
+  'event_processing.polling_interval',
+  'event_processing.event_batch_size',
+  'notifications.email',
+  'notifications.slack_or_webhook',
+]
+
+/** `GET /api/v1/config/` payload for a freshly deployed server (defaults). */
+export const systemConfigFixture: SystemConfigResponse = {
+  version: 1,
+  config: runtimeConfigFixture,
+  updated_at: null,
+  updated_by: null,
+  updated_by_role: null,
+  deferred_sections: deferredSectionsFixture,
+}
+
+/** `PUT /api/v1/config/` payload after a successful admin save. */
+export const savedSystemConfigFixture: SystemConfigResponse = {
+  ...systemConfigFixture,
+  version: 2,
+  updated_at: '2026-10-02T09:15:00Z',
+  updated_by: 'admin',
+  updated_by_role: 'admin',
+  config: {
+    detection: {
+      ...runtimeConfigFixture.detection,
+      services: {
+        ...runtimeConfigFixture.detection.services,
+        ssh: {
+          ...runtimeConfigFixture.detection.services.ssh,
+          failure_threshold: 8,
+        },
+      },
+    },
+  },
 }

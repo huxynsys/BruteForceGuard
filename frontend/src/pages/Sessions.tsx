@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { useApi, POLL_INTERVAL } from '../hooks/useApi'
+import { useApi } from '../hooks/useApi'
+import { useLiveRefresh } from '../hooks/useLive'
 import { fetchSessions } from '../api/sessions'
 import { LoadingState, ErrorState, EmptyState } from '../components/ui/States'
 import { StatCard } from '../components/ui/Cards'
@@ -10,10 +11,17 @@ type StatusTab = 'all' | 'active' | 'closed'
 export default function Sessions() {
   const { data, loading, error, lastUpdated, refresh } = useApi(
     () => fetchSessions(),
-    POLL_INTERVAL,
+    undefined,
   )
 
   const [tab, setTab] = useState<StatusTab>('all')
+
+  // A session is created/touched as correlated activity arrives, and its event
+  // count grows with new events, so refetch the list when either stream moves.
+  useLiveRefresh({
+    sections: ['sessions', 'events'],
+    onChange: refresh,
+  })
 
   const filtered = useMemo(() => {
     const sessions = data ?? []

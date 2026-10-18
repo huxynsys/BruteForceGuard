@@ -65,15 +65,17 @@ export interface AuthEnv {
  * Whether a request is served by the role-gated token
  * (`ALERT_TRIAGE_API_TOKENS` server-side).
  *
- * Triage writes (`PATCH /api/v1/alerts/{id}`) and audit reads
- * (`GET /api/v1/audit/`, admin-only) both resolve the caller's role from the
+ * Triage writes (`PATCH /api/v1/alerts/{id}`), audit reads
+ * (`GET /api/v1/audit/`) and the runtime configuration API
+ * (`/api/v1/config/`, admin-only) all resolve the caller's role from the
  * token itself, so they must not receive the IP-management credential.
  */
 export function isRoleGatedRequest(method: string, url: string): boolean {
   const verb = method.toLowerCase()
   return (
     (verb === 'patch' && url.includes('/api/v1/alerts/')) ||
-    (verb === 'get' && url.includes('/api/v1/audit/'))
+    (verb === 'get' && url.includes('/api/v1/audit/')) ||
+    url.includes('/api/v1/config/')
   )
 }
 

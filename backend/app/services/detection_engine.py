@@ -10,6 +10,7 @@ from app.core.detection_config import (
     get_rule_windows,
     get_service_thresholds,
 )
+from app.core.metrics import system_metrics
 from app.models.alert import Alert
 from app.services.detection_service import DetectionService
 
@@ -201,6 +202,7 @@ class DetectionEngine:
                 detector: Callable = getattr(self.detection_service, rule.detector_name)
                 alert = detector(normalized, **parameters)
             except Exception:
+                system_metrics.increment_processing_errors()
                 logger.exception(
                     "Detector %s failed for event %s (rule_id=%s)",
                     rule.detector_name,
@@ -245,6 +247,7 @@ class DetectionEngine:
             # instead of one per repeated detection.
             self.detection_service.db.commit()
         except Exception:
+            system_metrics.increment_processing_errors()
             logger.exception("Detector merge commit failed for event")
 
         return results

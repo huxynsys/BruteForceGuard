@@ -1,7 +1,8 @@
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid,
 } from 'recharts'
-import { useApi, POLL_INTERVAL } from '../hooks/useApi'
+import { useApi } from '../hooks/useApi'
+import { useLiveRefresh } from '../hooks/useLive'
 import { fetchAnalytics, fetchSummary } from '../api/dashboard'
 import { LoadingState, ErrorState } from '../components/ui/States'
 import {
@@ -159,8 +160,20 @@ function ActivityPanel({ analytics }: { analytics: DashboardAnalytics }) {
 }
 
 export default function Analytics() {
-  const summary = useApi(fetchSummary, POLL_INTERVAL)
-  const analytics = useApi(fetchAnalytics, POLL_INTERVAL)
+  const summary = useApi(fetchSummary)
+  const analytics = useApi(fetchAnalytics)
+
+  const refreshData = () => {
+    summary.refresh()
+    analytics.refresh()
+  }
+
+  // Analytics aggregates every detection stream, so refetch both series when
+  // any of them changes rather than polling on a fixed timer.
+  useLiveRefresh({
+    sections: ['events', 'alerts_new', 'alerts_status', 'sessions', 'blacklist'],
+    onChange: refreshData,
+  })
 
   const loading = summary.loading || analytics.loading
   const error = summary.error ?? analytics.error
@@ -173,10 +186,7 @@ export default function Analytics() {
     return (
       <ErrorState
         message={error ?? 'Unknown error'}
-        onRetry={() => {
-          summary.refresh()
-          analytics.refresh()
-        }}
+        onRetry={refreshData}
       />
     )
   }
