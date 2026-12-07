@@ -290,8 +290,7 @@ BruteForceGuard/
 ├── docs/                        phase-5/7/8/9 references + performance/
 ├── nginx/                       Dockerfile (Node 22 build → nginx:1.27) + nginx.conf
 ├── tests/phase3, tests/phase4   legacy standalone detector suites (superseded)
-└── stale scratch files          git_status.txt, vitest_out.txt,
-                                 backend/pytest_run.txt — not code
+└── stale scratch files          git_status.txt, vitest_out.txt
 ```
 
 **Services directory detail** (`backend/app/services/`):
@@ -300,7 +299,6 @@ BruteForceGuard/
 |---|---|
 | `detection_engine.py` | `NormalizedAuthEvent`, `DetectionResult`, `DetectionRule`, `RULES` tuple (10 rules), `normalize_event()`, `service_family()`, `DetectionEngine.run()` |
 | `detection_service.py` | 6 `detect_*` methods + `create_alert_if_new()` (dedup/merge) + evidence helpers |
-| `detection_service.merged.py` | **DEAD FILE** — duplicate leftover, imported by nothing. Never edit it. |
 | `attack_session_service.py` | `CORRELATION_KEYS`, `process_alert()` |
 | `session_service.py` | session create/find-by-correlation/update/close, lazy inactivity timeout |
 | `alert_service.py` | `list_alerts`, `stats` (facets), `get_alert`, `update_status`, `list_status_history` |

@@ -36,3 +36,6 @@ Thumbs.db
 
 # Docker
 docker-compose.override.yml
+# Scratch output
+backend/*.txt
+!backend/requirements*.txt

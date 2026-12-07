@@ -6,7 +6,7 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 ## A. Verify and clean
 - [x] 1. Run backend and frontend test suites and the dev stack. Record results and
       confirm each known gap in `requirements.md`. Write findings under "Findings" below.
-- [ ] 2. Ask the owner, then delete or move the stray files listed in the gaps. Add them to `.gitignore` where needed.
+- [x] 2. Ask the owner, then delete or move the stray files listed in the gaps. Add them to `.gitignore` where needed.
 - [ ] 3. Make `docker-compose.yml` match the prod compose, or document one command. Check `.env.example` for the demo defaults.
 
 ## B. Login (req 1 to 3, 10)
