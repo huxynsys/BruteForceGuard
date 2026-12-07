@@ -108,6 +108,8 @@ threat-intelligence dependency.
   are reported as distinct probes.
 - **Alert notifications** — optional webhook (Slack, Discord, Teams or any URL) for new
   critical alerts, set with `ALERT_WEBHOOK_URL`; plus CSV export of any filtered alert list.
+- **Prometheus metrics** — `GET /metrics` (events, alerts, sessions, blocklist, database up),
+  internal only: scrape `backend:8000` from inside the Docker network. Nginx returns 404.
 - **Health & readiness probes**, graceful shutdown, Alembic migrations,
   structured logging, CORS hardening, and a production Docker Compose stack
   behind an Nginx reverse proxy.

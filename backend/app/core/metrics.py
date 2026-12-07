@@ -42,6 +42,21 @@ class SystemMetrics:
             metrics_copy.pop("_interval_start_time")
             return metrics_copy
 
+    def totals(self) -> Dict[str, Any]:
+        """Read the cumulative counters WITHOUT closing the events/s window.
+
+        ``get_all_metrics`` resets the EPS interval on every call, so a scraper
+        using it would corrupt the System Status page. Prometheus derives its
+        own rates from the totals.
+        """
+        with self._lock:
+            return {
+                "events_processed_total": self._metrics["events_processed_total"],
+                "alerts_generated_total": self._metrics["alerts_generated_total"],
+                "processing_errors_total": self._metrics["processing_errors_total"],
+                "last_event_received": self._metrics["last_event_received"],
+            }
+
     def last_event_received_at(self) -> datetime.datetime | None:
         """Timestamp of the last ingested event (``None`` since startup)."""
         with self._lock:

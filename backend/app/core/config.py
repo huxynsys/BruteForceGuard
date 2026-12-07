@@ -95,6 +95,10 @@ class Settings(BaseSettings):
     alert_webhook_url: str = ""
     alert_webhook_min_severity: str = "critical"
     alert_webhook_timeout_seconds: float = 3.0
+    # Prometheus endpoint (GET /metrics).  Empty = open to whoever can reach the
+    # backend; the Nginx proxy never forwards it, so it is internal-only.  Set a
+    # token to require "Authorization: Bearer <token>" from the scraper.
+    metrics_token: str = ""
     # Tokens that may POST authentication events (collectors, the demo seeder).
     # Comma-separated.  Empty = ingest stays open (fine on localhost); set it
     # for any host reachable by others, or anyone can inject fake events.

@@ -34,7 +34,7 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [x] 21. CSV export endpoint and button, with tests.
 - [x] 22. Webhook notification service and settings field, with tests.
 - [x] 23. GitHub Actions CI for backend and frontend tests.
-- [ ] 24. `/metrics` endpoint (cut first if short on time).
+- [x] 24. `/metrics` endpoint (cut first if short on time).
 
 ## E. Final (reserve the last 30 minutes)
 - [x] 25. Hosted deploy check (from the reviewer; none block the localhost demo):

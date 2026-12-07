@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api.v1.endpoints.blacklist import router as blacklist_router
+from app.api.metrics import router as metrics_router
 from app.crud import blacklist as crud_blacklist
 from app.db.database import get_db
 from ipaddress import ip_address, IPv4Address, IPv6Address
@@ -158,6 +159,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 # Register routers
 app.include_router(health_router)  # /health, /health/ready
+app.include_router(metrics_router)  # /metrics (internal, Prometheus)
 app.include_router(auth_router)  # /api/v1/auth (login/logout/me)
 app.include_router(users_router)  # /api/v1/users (admin only)
 app.include_router(events_router)
