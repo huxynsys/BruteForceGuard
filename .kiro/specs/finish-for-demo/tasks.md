@@ -19,8 +19,8 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [x] 10. Add login rate limiting with tests.
 
 ## C. Seeder and live flow (req 4 to 9)
-- [ ] 11. Create `scripts/seed_demo.py` with the spray scenario. Test the event builder.
-- [ ] 12. Add brute-force and failed-then-success scenarios, `--reset`, and idempotence test.
+- [x] 11. Create `scripts/seed_demo.py` with the spray scenario. Test the event builder.
+- [x] 12. Add brute-force and failed-then-success scenarios and idempotence test (`--reset` cut).
 - [ ] 13. Verify alerts appear on the dashboard within 10 seconds. Fix and test if not.
 - [ ] 14. Verify alert detail shows risk, MITRE, evidence and session. Fix and test gaps.
 - [ ] 15. Verify triage persists and shows in history. Fix and test gaps.
@@ -52,4 +52,7 @@ Task 1 results:
 - Test results: backend 564 passed (1m53s), frontend 193 passed (README says 212;
   fix the number in task 18), lint clean, build clean. Bundle is light: about 228 KB gzip.
 - Run suites one at a time; running both together exhausted the 7 GB of RAM.
+- Finding: `POST /events/` has no auth. Fine for the demo, but a public hosted URL lets
+  anyone inject events. Decide in task 25 (options: proxy allowlist, or an ingest token).
+- Finding: the IP block check uses the TCP client address, not the event `source_ip`. Task 16 fixes it.
 - Machine has Python 3.14 (project targets 3.12), Node 22, Docker 29. No `.env` yet.

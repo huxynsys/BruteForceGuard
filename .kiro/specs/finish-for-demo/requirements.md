@@ -24,7 +24,7 @@ on localhost and on a hosted URL. Only gaps in that flow are in scope.
 6. WHEN an alert is opened, THE page SHALL show risk score, MITRE technique, evidence and session.
 7. WHEN an analyst changes an alert's state, THE change SHALL persist and appear in history.
 8. WHEN an analyst blocks an IP, THE IP SHALL appear in the blocklist and be rejected by the API.
-9. THE seeder SHALL be safe to run twice and SHALL support a reset of demo data only.
+9. THE seeder SHALL be safe to run twice (repeat detections merge). Reset = recreate the DB volume; a delete endpoint was cut as not worth the risk.
 10. THE login SHALL be rate limited so a public demo cannot be brute-forced itself.
 11. THE demo path SHALL have an automated end-to-end test that stays green.
 
