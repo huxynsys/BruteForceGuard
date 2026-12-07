@@ -42,7 +42,7 @@ results in an analyst dashboard with risk scoring, MITRE ATT&CK mapping,
 RBAC, and a full security audit trail — all self-hosted, with no external
 threat-intelligence dependency.
 
-> Version **0.5.0** · Phases 1–9 complete · Backend **586 tests** ✅ ·
+> Version **0.5.0** · Phases 1–9 complete · Backend **591 tests** ✅ ·
 > Frontend **216 tests** ✅
 
 ---
@@ -291,7 +291,7 @@ Each targets `POST /api/v1/events/` (endpoint + token in `collectors/.env`).
 ## Testing
 
 ```powershell
-# Backend — 586 tests, in-memory SQLite (no database needed)
+# Backend — 591 tests, in-memory SQLite (no database needed)
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 
