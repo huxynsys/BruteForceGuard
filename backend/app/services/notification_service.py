@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-import threading
+from concurrent.futures import ThreadPoolExecutor
 import urllib.error
 import urllib.request
 from typing import Any
@@ -83,8 +83,12 @@ def _deliver(url: str, payload: dict[str, Any], timeout: float) -> None:
         logger.exception("Alert webhook to %s failed unexpectedly", host)
 
 
+# Two workers at most: a burst of alerts queues up instead of spawning a thread each.
+_executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="alert-webhook")
+
+
 def _submit(job) -> None:
-    threading.Thread(target=job, name="alert-webhook", daemon=True).start()
+    _executor.submit(job)
 
 
 def notify_alert(alert: Any) -> None:

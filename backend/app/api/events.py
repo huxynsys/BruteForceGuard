@@ -49,7 +49,7 @@ def create_event(
     system_metrics.increment_events_processed()
 
     logger.info(
-        "Authentication event accepted: id=%s result=%s service=%s username=%s source_ip=%s",
+        "Authentication event accepted: id=%s result=%s service=%r username=%r source_ip=%s",
         new_event.id,
         new_event.result,
         new_event.service,

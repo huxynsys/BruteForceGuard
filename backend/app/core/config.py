@@ -206,7 +206,7 @@ class Settings(BaseSettings):
             ("DATABASE_URL", self.database_url),
             ("AUTH_BOOTSTRAP_ADMIN_PASSWORD", self.auth_bootstrap_admin_password),
         ):
-            if PLACEHOLDER_MARKER in value:
+            if PLACEHOLDER_MARKER in value.lower():
                 raise ConfigurationError(
                     f"{name} still contains the '{PLACEHOLDER_MARKER}' placeholder "
                     "from .env.example; set a real secret when APP_ENV=production"

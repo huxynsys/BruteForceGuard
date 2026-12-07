@@ -136,3 +136,7 @@ def test_demo_flow_sends_exactly_one_message_for_the_critical_alert(client, hook
         for event in events:
             client.post("/api/v1/events/", json=event)
     assert [p["alert"]["source_ip"] for _, p in hook] == ["203.0.113.30"]
+
+
+def test_deliveries_run_on_a_bounded_pool():
+    assert ns._executor._max_workers == 2

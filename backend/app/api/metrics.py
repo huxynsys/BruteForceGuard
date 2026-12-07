@@ -33,7 +33,7 @@ def _require_scraper(authorization: str | None = Header(default=None, alias="Aut
     if not expected:
         return
     token = bearer_token(authorization) or ""
-    if not hmac.compare_digest(token, expected):
+    if not hmac.compare_digest(token.encode(), expected.encode()):
         raise HTTPException(status_code=401, detail="Authentication required", headers={"WWW-Authenticate": "Bearer"})
 
 

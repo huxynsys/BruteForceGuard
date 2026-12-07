@@ -214,7 +214,7 @@ def require_ingest(
         return
     token = bearer_token(authorization)
     if token is not None:
-        if any(hmac.compare_digest(token, allowed) for allowed in tokens):
+        if any(hmac.compare_digest(token.encode(), allowed.encode()) for allowed in tokens):
             return
         if _session_principal(db, token) is not None:
             return

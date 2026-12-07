@@ -89,3 +89,39 @@ def test_production_rejects_the_sample_admin_password():
 
 def test_production_accepts_real_secrets():
     assert Settings(**PROD, auth_bootstrap_admin_password="a-real-long-password").is_production
+
+
+def test_non_ascii_bearer_token_is_a_401_not_a_500(client, locked):
+    response = client.post(URL, json=EVENT, headers={"Authorization": "Bearer caf\xe9".encode("latin-1")})
+    assert response.status_code == 401
+
+
+def test_non_ascii_metrics_token_is_a_401_not_a_500(client, monkeypatch):
+    monkeypatch.setattr(settings, "metrics_token", "scrape-secret", raising=False)
+    response = client.get("/metrics", headers={"Authorization": "Bearer caf\xe9".encode("latin-1")})
+    assert response.status_code == 401
+
+
+def test_production_placeholder_check_ignores_case():
+    bad = {**PROD, "database_url": PROD["database_url"].replace("S3cr3t-value", "CHANGE-THIS-password")}
+    with pytest.raises(ValidationError, match="DATABASE_URL"):
+        Settings(**bad)
+
+
+def test_production_warns_when_ingest_is_open(client, monkeypatch, caplog):
+    import logging
+
+    from app.main import app, lifespan
+
+    monkeypatch.setattr(settings, "app_env", "production", raising=False)
+    monkeypatch.setattr(settings, "ingest_api_tokens", "", raising=False)
+
+    import asyncio
+
+    async def run():
+        async with lifespan(app):
+            pass
+
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(run())
+    assert "INGEST_API_TOKENS is empty" in caplog.text
