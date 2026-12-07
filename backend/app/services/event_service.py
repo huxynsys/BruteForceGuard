@@ -1,9 +1,20 @@
-from sqlalchemy import case, func, select
+from sqlalchemy import String, case, cast, func, select
 from sqlalchemy.orm import Session
 
 from app.models.alert import Alert
 from app.models.auth_event import AuthEvent
 from app.schemas.auth_event import AuthEventCreate
+
+
+
+def search_condition(search: str):
+    """Match a source IP or username, case-insensitively, from one search box.
+
+    ``source_ip`` is an ``inet`` column on PostgreSQL, which has no ``ILIKE``
+    operator, so it is cast to text first (SQLite hides this difference).
+    """
+    needle = f"%{search.strip()}%"
+    return cast(AuthEvent.source_ip, String).ilike(needle) | AuthEvent.username.ilike(needle)
 
 
 class EventService:
@@ -97,11 +108,7 @@ class EventService:
         # listings stay consistent while filters are combined.
         conditions = []
         if search:
-            needle = f"%{search.strip()}%"
-            conditions.append(
-                AuthEvent.source_ip.ilike(needle)
-                | AuthEvent.username.ilike(needle)
-            )
+            conditions.append(search_condition(search))
         if result in ("success", "failure"):
             conditions.append(AuthEvent.result == result)
 
@@ -234,7 +241,8 @@ class EventService:
 
             items.append(
                 {
-                    "group_key": key,
+                    # inet columns come back as IPv4Address/IPv6Address on PostgreSQL.
+                    "group_key": str(key),
                     "group_field": "source_ip",
                     "event_count": int(row["event_count"]),
                     "success_count": int(row["success_count"] or 0),
