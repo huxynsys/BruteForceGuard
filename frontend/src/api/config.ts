@@ -27,7 +27,7 @@ function mapConfigError(err: unknown, fallback: string): Error {
 
   if (status === 401 || status === 403) {
     return new Error(
-      'Changing the system configuration requires the admin role. Configure VITE_ALERT_TRIAGE_TOKEN with an admin token (ALERT_TRIAGE_API_TOKENS on the server).',
+      'Changing the system configuration requires the admin role. Sign in with an admin account.',
       { cause: err },
     )
   }

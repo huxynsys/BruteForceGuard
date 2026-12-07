@@ -24,7 +24,7 @@ function mapLiveError(err: unknown, fallback: string): Error {
 
   if (status === 401 || status === 403) {
     return new Error(
-      'Live updates require authentication. Configure VITE_IP_MANAGEMENT_TOKEN (or VITE_ALERT_TRIAGE_TOKEN) with a valid dashboard token.',
+      'Live updates require authentication. Sign in again.',
       { cause: err },
     )
   }

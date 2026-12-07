@@ -70,7 +70,7 @@ export async function fetchAuditLog(
 
     if (status === 401 || status === 403) {
       throw new Error(
-        'Reading the audit log requires the admin role. Configure VITE_ALERT_TRIAGE_TOKEN with an admin token (ALERT_TRIAGE_API_TOKENS on the server).',
+        'Reading the audit log requires the admin role. Sign in with an admin account.',
         { cause: err },
       )
     }
