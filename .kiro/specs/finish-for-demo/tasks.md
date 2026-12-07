@@ -4,7 +4,7 @@ Each task is 10 to 15 minutes. The app runs and tests pass after every task.
 Mark done with [x]. Requirement numbers refer to `requirements.md`.
 
 ## A. Verify and clean
-- [ ] 1. Run backend and frontend test suites and the dev stack. Record results and
+- [x] 1. Run backend and frontend test suites and the dev stack. Record results and
       confirm each known gap in `requirements.md`. Write findings under "Findings" below.
 - [ ] 2. Ask the owner, then delete or move the stray files listed in the gaps. Add them to `.gitignore` where needed.
 - [ ] 3. Make `docker-compose.yml` match the prod compose, or document one command. Check `.env.example` for the demo defaults.
@@ -41,4 +41,15 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [ ] 26. Full demo rehearsal from a clean database. Fix only blockers. Run the reviewer agent.
 
 ## Findings
-(Task 1 fills this in.)
+Task 1 results:
+- Confirmed: the frontend has no login page and no session storage. It sends only
+  `VITE_*` tokens (`api/client.ts`).
+- Better than expected: the backend already accepts login sessions first, then
+  static tokens (`api/deps.py: resolve_principal`). Task 8 shrinks to a test of
+  session tokens on triage, audit and IP endpoints. Task 9 stays.
+- Risk: `blacklist_middleware` in `main.py` rejects requests by client IP with 403.
+  The seeder and the browser must not share the blocked IP. Check in task 16.
+- Test results: backend 564 passed (1m53s), frontend 193 passed (README says 212;
+  fix the number in task 18), lint clean, build clean. Bundle is light: about 228 KB gzip.
+- Run suites one at a time; running both together exhausted the 7 GB of RAM.
+- Machine has Python 3.14 (project targets 3.12), Node 22, Docker 29. No `.env` yet.

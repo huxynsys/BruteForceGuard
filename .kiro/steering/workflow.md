@@ -18,7 +18,7 @@ Reason: these are hard to undo, and the repo will be public.
 
 ## Explanations
 - Give the code and a one-line summary of what changed. No lectures.
-- Explain more only when asked, or when a decision needs the owner's input.
+- Explain more only when asked or when a decision needs the owner.
 
 ## Tests (strict)
 - Every new feature gets tests: logic tests for services and helpers, component tests for UI.
@@ -27,22 +27,24 @@ Reason: these are hard to undo, and the repo will be public.
 - Do not weaken or delete an existing test to make it pass. Ask instead.
 Reason: a passing suite is how we know the demo will not break.
 
+## Keep it light
+- Run one heavy command at a time. Reason: the machine has 7 GB RAM and bogs down.
+- While working, run only tests for changed files. Run full suites once per milestone.
+- Optimize speed and size without removing features. Show a before and after number.
+
 ## Git
-- Commit after each meaningful change (one task or one logical fix), not every edit.
-- Message: short imperative line, for example `add login page`. One topic per commit.
+- Commit each meaningful change (a task or logical fix) with a short imperative message.
 - Run the affected tests first. Never commit a red test, `.env`, or scratch output.
-- Push to `origin main` after a meaningful change (a finished task or group of tasks).
-  This is standing permission. Do not force push, and do not rewrite history.
-- If nothing changed, do not create an empty commit and do not push.
-Reason: a clean history on a public repo shows the work, and small commits are easy to undo.
+- Push to `origin main` after a finished task. Standing permission. Never force push.
+- Nothing changed: no empty commit, no push.
+Reason: small commits are easy to undo and show the work.
 
 ## Hooks and progress notes
 - Use hooks only when they are needed. Do not trigger one on every edit or message.
-- Update a progress file (`progress.md` or the spec checkboxes) only when a task
-  actually finished or changed. If nothing changed, do not touch it or run it.
+- Update `progress.md` or spec checkboxes only when a task finished or changed.
 Reason: needless runs add noise and slow the work.
 
 ## Safety for a public repo
 - Never commit `.env`, tokens, passwords or real IPs from logs.
-- Do not rewrite the app. Follow product.md, tech.md and structure.md.
+- Do not rewrite the app. Follow the other steering files.
 - Use the `reviewer` agent after large changes, before calling a milestone done.
