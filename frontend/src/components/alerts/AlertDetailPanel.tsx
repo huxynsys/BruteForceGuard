@@ -6,6 +6,7 @@ import { blockIpAddress, fetchBlacklistEntries } from '../../api/blacklist'
 import { fetchEventGroups } from '../../api/events'
 import { getReputation } from '../../api/intelligence'
 import { TRIAGE_ROLE } from '../../api/client'
+import { getSession } from '../../lib/session'
 import { useApi } from '../../hooks/useApi'
 import { LoadingState, Section } from '../ui/States'
 import { ResultBadge, SeverityBadge, StatusBadge } from '../ui/Cards'
@@ -132,7 +133,7 @@ export default function AlertDetailPanel({
   onStatusChange,
   onClose,
   pending = false,
-  role = TRIAGE_ROLE,
+  role = getSession()?.role ?? TRIAGE_ROLE,
 }: AlertDetailPanelProps) {
   const sourceIp = alert.source_ip
   const closeRef = useRef<HTMLButtonElement>(null)

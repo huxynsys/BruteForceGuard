@@ -37,7 +37,7 @@ export function isExpired(session: Session, now: number = Date.now()): boolean {
 
 /** Current session, or null when absent, malformed or expired. */
 export function getSession(now: number = Date.now()): Session | null {
-  let raw: string | null = null
+  let raw: string | null
   try {
     raw = sessionStorage.getItem(KEY)
   } catch {

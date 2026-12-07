@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { clearSession, getToken } from '../lib/session'
 
 // API base URL resolution (Phase 9.3).
 //
@@ -104,23 +105,45 @@ export function selectAuthCredentials(
   return { token, user }
 }
 
-if (IP_MANAGEMENT_TOKEN || TRIAGE_TOKEN) {
-  api.interceptors.request.use((config) => {
-    const credentials = selectAuthCredentials(
-      config.method ?? 'get',
-      config.url ?? '',
-      {
-        ipManagementToken: IP_MANAGEMENT_TOKEN,
-        ipManagementUser: IP_MANAGEMENT_USER,
-        triageToken: TRIAGE_TOKEN,
-        triageUser: TRIAGE_USER,
-      },
-    )
-    if (!credentials) return config
-
-    config.headers = config.headers ?? {}
-    config.headers.Authorization = `Bearer ${credentials.token}`
-    config.headers['X-User-Id'] = credentials.user
+// A login session always wins. The build-time tokens below remain only as a
+// fallback for scripted or legacy deployments and are not needed for the UI.
+api.interceptors.request.use((config) => {
+  config.headers = config.headers ?? {}
+  const sessionToken = getToken()
+  if (sessionToken) {
+    config.headers.Authorization = `Bearer ${sessionToken}`
     return config
-  })
+  }
+  if (!IP_MANAGEMENT_TOKEN && !TRIAGE_TOKEN) return config
+  const credentials = selectAuthCredentials(
+    config.method ?? 'get',
+    config.url ?? '',
+    {
+      ipManagementToken: IP_MANAGEMENT_TOKEN,
+      ipManagementUser: IP_MANAGEMENT_USER,
+      triageToken: TRIAGE_TOKEN,
+      triageUser: TRIAGE_USER,
+    },
+  )
+  if (!credentials) return config
+  config.headers.Authorization = `Bearer ${credentials.token}`
+  config.headers['X-User-Id'] = credentials.user
+  return config
+})
+
+/** True when a 401 should end the login session (not a failed login attempt). */
+export function shouldEndSession(status: number | undefined, url: string): boolean {
+  return status === 401 && !url.includes('/api/v1/auth/login')
 }
+
+// An expired or revoked session sends the user back to the login page.
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status as number | undefined
+    if (getToken() && shouldEndSession(status, error?.config?.url ?? '')) {
+      clearSession()
+    }
+    return Promise.reject(error)
+  },
+)

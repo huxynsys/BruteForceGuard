@@ -11,23 +11,28 @@ import Settings from './pages/Settings'
 import IPManagementPage from './pages/IPManagement'
 import AuditLog from './pages/AuditLog'
 import SystemStatus from './pages/SystemStatus'
+import Login from './pages/Login'
+import AuthGate from './components/layout/AuthGate'
 
 export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<Layout />}>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/events" element={<Events />} />
-          <Route path="/alerts" element={<Alerts />} />
-          <Route path="/alerts/:id" element={<AlertDetailPage />} />
-          <Route path="/sessions" element={<Sessions />} />
-          <Route path="/sessions/:id" element={<SessionDetailPage />} />
-          <Route path="/analytics" element={<Analytics />} />
-          <Route path="/ip-management" element={<IPManagementPage />} />
-          <Route path="/audit" element={<AuditLog />} />
-          <Route path="/status" element={<SystemStatus />} />
-          <Route path="/settings" element={<Settings />} />
+        <Route path="/login" element={<Login />} />
+        <Route element={<AuthGate />}>
+          <Route element={<Layout />}>
+            <Route path="/" element={<DashboardPage />} />
+            <Route path="/events" element={<Events />} />
+            <Route path="/alerts" element={<Alerts />} />
+            <Route path="/alerts/:id" element={<AlertDetailPage />} />
+            <Route path="/sessions" element={<Sessions />} />
+            <Route path="/sessions/:id" element={<SessionDetailPage />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/ip-management" element={<IPManagementPage />} />
+            <Route path="/audit" element={<AuditLog />} />
+            <Route path="/status" element={<SystemStatus />} />
+            <Route path="/settings" element={<Settings />} />
+          </Route>
         </Route>
       </Routes>
     </BrowserRouter>

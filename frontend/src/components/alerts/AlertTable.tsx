@@ -3,6 +3,7 @@ import type { Alert, AlertStatus } from '../../types'
 import { detectionLabel } from '../../lib/detectionLabels'
 import { canTransition, failedAttempts, type TriageRole } from '../../lib/alerts'
 import { TRIAGE_ROLE } from '../../api/client'
+import { getSession } from '../../lib/session'
 import { formatDateTime } from '../../lib/format'
 import { SeverityBadge, StatusBadge } from '../ui/Cards'
 
@@ -37,7 +38,7 @@ export default function AlertTable({
   pendingId = null,
   selectedId = null,
   onSelect,
-  role = TRIAGE_ROLE,
+  role = getSession()?.role ?? TRIAGE_ROLE,
 }: AlertTableProps) {
   return (
     <div className="table-wrap">

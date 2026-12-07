@@ -113,3 +113,34 @@ describe('request credential selection', () => {
     expect(isRoleGatedRequest('get', '/api/v1/events/')).toBe(false)
   })
 })
+describe('login session credentials', () => {
+  it('ends the session on 401 except for the login request itself', async () => {
+    const { shouldEndSession } = await import('./client')
+    expect(shouldEndSession(401, '/api/v1/alerts/')).toBe(true)
+    expect(shouldEndSession(401, '/api/v1/auth/login')).toBe(false)
+    expect(shouldEndSession(403, '/api/v1/alerts/')).toBe(false)
+    expect(shouldEndSession(undefined, '/api/v1/alerts/')).toBe(false)
+  })
+
+  it('sends the session token as the bearer credential', async () => {
+    const { api } = await import('./client')
+    const { saveSession, clearSession } = await import('../lib/session')
+    saveSession({
+      token: 'session-token',
+      username: 'a',
+      role: 'admin',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    })
+    let seen: string | undefined
+    await api
+      .get('/ping', {
+        adapter: async (config) => {
+          seen = config.headers.get('Authorization') as string
+          return { data: {}, status: 200, statusText: 'OK', headers: {}, config }
+        },
+      })
+      .catch(() => undefined)
+    clearSession()
+    expect(seen).toBe('Bearer session-token')
+  })
+})

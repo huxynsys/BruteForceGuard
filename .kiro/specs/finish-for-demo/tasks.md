@@ -12,8 +12,8 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 ## B. Login (req 1 to 3, 10)
 - [x] 4. Add `lib/session.ts` with tests (store, read, clear token).
 - [x] 5. Add `pages/Login.tsx` with loading and error states, plus component test.
-- [ ] 6. Add `AuthGate` and the `/login` route. Redirect when no session.
-- [ ] 7. Add axios request and 401 interceptors in `api/client.ts`, with tests.
+- [x] 6. Add `AuthGate` and the `/login` route. Redirect when no session.
+- [x] 7. Add axios request and 401 interceptors in `api/client.ts`, with tests.
 - [ ] 8. Backend: accept session tokens on triage, audit and IP endpoints. Tests for admin and analyst roles.
 - [ ] 9. Remove the need for `VITE_*` tokens in the bundle. Update `.env.example` and tests.
 - [ ] 10. Add login rate limiting with tests.
