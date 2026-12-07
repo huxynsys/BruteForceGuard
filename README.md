@@ -16,11 +16,15 @@ Development setup, tests and configuration are described further down.
 
 ### Before you expose it to others (hosted demo)
 
+- Set `APP_ENV=production` and `CORS_ALLOWED_ORIGINS=https://your-host` in `.env` (production mode turns off the
+  API docs and enforces the checks below).
 - Set strong values in `.env`: `POSTGRES_PASSWORD` (and the same one inside `DATABASE_URL`) and
   `AUTH_BOOTSTRAP_ADMIN_PASSWORD`. With `APP_ENV=production` the app refuses to start if either
   still contains the `change-this` placeholder.
 - Set `INGEST_API_TOKENS` to a long random value, and give the same value to collectors as
-  `BFG_INGEST_TOKEN`. Without it, anyone who can reach the URL can inject fake events.
+  `BFG_INGEST_TOKEN`. Without it, anyone who can reach the URL can inject fake events (the backend logs a warning).
+- For a public demo, treat the admin login as throwaway: an admin can block IPs and read the audit log. Give
+  viewers an `analyst` account (`POST /api/v1/users/`) and reset the demo with `docker compose -f docker-compose.prod.yml down -v`.
 - Put TLS in front (load balancer or CDN). Behind a CDN, restore the real client address in Nginx
   first, or the audit log, login limits and IP blocking will see the CDN.
 - After redeploying only the backend, restart the proxy: `docker compose -f docker-compose.prod.yml restart proxy`.
@@ -54,8 +58,8 @@ results in an analyst dashboard with risk scoring, MITRE ATT&CK mapping,
 RBAC, and a full security audit trail — all self-hosted, with no external
 threat-intelligence dependency.
 
-> Version **0.5.0** · Phases 1–9 complete · Backend **626 tests** ✅ ·
-> Frontend **216 tests** ✅
+> Version **0.5.0** · Phases 1–9 complete · Backend **643 tests** ✅ ·
+> Frontend **220 tests** ✅
 
 ---
 
@@ -307,11 +311,11 @@ Each targets `POST /api/v1/events/` (endpoint + token in `collectors/.env`).
 ## Testing
 
 ```powershell
-# Backend — 626 tests, in-memory SQLite (no database needed)
+# Backend — 643 tests, in-memory SQLite (no database needed)
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 
-# Frontend — 216 tests
+# Frontend — 220 tests
 cd frontend
 npm run test -- --run
 
