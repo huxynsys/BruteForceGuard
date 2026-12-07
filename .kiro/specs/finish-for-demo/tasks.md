@@ -33,7 +33,7 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [x] 20. CUT: no restyle (see 19). Login inputs got visible borders.
 - [x] 21. CSV export endpoint and button, with tests.
 - [x] 22. Webhook notification service and settings field, with tests.
-- [ ] 23. GitHub Actions CI for backend and frontend tests.
+- [x] 23. GitHub Actions CI for backend and frontend tests.
 - [ ] 24. `/metrics` endpoint (cut first if short on time).
 
 ## E. Final (reserve the last 30 minutes)
