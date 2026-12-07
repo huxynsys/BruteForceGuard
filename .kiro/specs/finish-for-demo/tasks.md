@@ -47,7 +47,7 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
       d) Guard against `VITE_*` tokens being set in a public build.
       e) After a backend redeploy, restart the proxy (Nginx caches the backend address) or add a resolver.
       f) Before the hosted demo, run `python scripts/smoke_stack.py --base-url <url> --password <admin pw>`.
-- [ ] 26. Full demo rehearsal from a clean database. Fix only blockers. Run the reviewer agent.
+- [x] 26. Full demo rehearsal from a clean database. Fix only blockers. Run the reviewer agent.
 
 ## Findings
 Task 1 results:
@@ -80,4 +80,9 @@ Task 1 results:
 - THEME MISMATCH: the shipped UI is a flat LIGHT theme with a red accent, not dark with a blue accent.
   `:root` in `index.css` holds unused dark tokens; later rules override them. `design.md` was
   written from those tokens. Needs an owner decision before tasks 19 and 20.
+- FINAL REHEARSAL (empty DB, `down -v`, real browser, README script step by step): 17 of 17 checks
+  pass, 0 browser errors. The critical alert showed on an already-open page 0.3 s after the seeder
+  finished (no reload). Tests at the end: backend 643, frontend 220, CI verified on Python 3.12.
+- Left open on purpose: TLS and real-client-IP behind a CDN (depends on the host); make
+  `INGEST_API_TOKENS` mandatory in production (currently a startup warning).
 - Machine has Python 3.14 (project targets 3.12), Node 22, Docker 29. No `.env` yet.
