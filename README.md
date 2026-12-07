@@ -1,5 +1,30 @@
-
 # BruteForceGuard
+
+**The idea.** BruteForceGuard is a self-hosted tool that watches login events (SSH, RDP, web) and detects brute-force attacks in real time. It is built for small teams and sysadmins who cannot afford a SIEM.
+
+## Run it
+
+```bash
+cp .env.example .env            # set secrets and AUTH_BOOTSTRAP_ADMIN_*
+docker compose -f docker-compose.prod.yml up -d --build
+# open http://localhost:8080
+```
+
+Development setup, tests and configuration are described further down.
+
+## Demo script
+
+_To be filled in after the demo flow works end to end._
+
+1. Log in as admin.
+2. Run the demo seeder.
+3. Watch alerts appear live.
+4. Open an alert (risk score, MITRE, session).
+5. Triage it.
+6. Block the attacking IP.
+
+---
+
 
 **Authentication threat detection & brute-force monitoring platform.**
 
