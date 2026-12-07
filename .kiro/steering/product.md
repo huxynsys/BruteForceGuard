@@ -37,5 +37,5 @@ Small security teams and sysadmins. One or two people, little time, no SOC.
 - Real-world use: a small team could deploy it from the README.
 
 ## Out of scope
-Rewrites, new detection engines, external threat-intel services, light mode.
+Rewrites, new detection engines, external threat-intel services, a dark mode, restyling the app.
 Reason: the engine is done and tested; time goes to the demo path.

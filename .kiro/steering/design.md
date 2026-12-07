@@ -4,30 +4,32 @@ fileMatchPattern: "frontend/src/**/*.{tsx,css}"
 ---
 # Design
 
-Style: SOC console, clean and minimal. Think Linear (calm chrome) plus Datadog
-(dense tables and charts). Desktop first, 1280px and up. Dark mode only.
-Reason: analysts read many rows on large screens; a calm UI keeps alerts noticeable.
+Style: SOC console, clean and minimal, LIGHT theme (decided by the owner after
+seeing the running app). Flat white cards, 1px borders, dense tables, red accent.
+Desktop first, 1280px and up. Do not add a dark mode or restyle the app.
+Reason: the shipped look is already polished; changing it risks the demo.
 
-## Colours (keep the existing tokens in `index.css`; refine, do not replace)
-- Background `#20252b`, but panels are flat with a 1px border, not neumorphic shadows.
-- Text: primary `#f1f5f9`, secondary `#94a3b8`. Muted `#64748b` only for non-essential text.
-- Accent blue `#60a5fa` for links and focus. Use one accent only.
-- Severity: low `#60a5fa`, medium `#fbbf24`, high `#fb923c`, critical `#f87171`.
-- Severity colours are the loudest thing on screen. Never use them for decoration.
+## Where the real tokens live
+`frontend/src/index.css` has two `:root` blocks. The FIRST (dark, blue) is unused
+and overridden. The SECOND (near line 1044) is the live theme. Edit that one only.
+
+## Colours (live theme)
+- Page `#f5f7f8`, cards `#ffffff`, text `#17202a`, secondary text `#66727d`.
+- Muted text `#667380` and accent red `#cc3d31`: darkened to reach WCAG AA (4.5:1).
+- Severity: low `#62a5a0`, medium `#d79b21`, high `#e07d32`, critical `#c83232`.
+- Severity colours mark severity only. Their small text needs a label, never colour alone.
 
 ## Type and spacing
-- Fonts: Inter for text, JetBrains Mono for IPs, hashes and log lines.
-- Base size 14px, table text 13px. Spacing on a 4px grid (4, 8, 12, 16, 24).
-- Radius 6px for controls and cards (down from 12 to 18px). No heavy shadows.
+- Fonts: `--font-sans` (Aptos, Segoe UI) and `--font-mono` for IPs and log lines.
+- Base size 14px, table text 13px. Spacing on a 4px grid. Radius 6px, controls 4px.
 
 ## Components
-- Use shared parts in `components/ui/` (SeverityBadge, StatCard, States) before writing new ones.
-- Tables: dense rows (about 36px), sticky header, right-align numbers, mono for IPs.
+- Reuse `components/ui/` (SeverityBadge, StatCard, States) before writing new ones.
 - Every page needs loading, empty and error states. Reason: a blank page kills a demo.
-- Never show raw IDs or stack traces to the user.
+- Never show raw IDs or stack traces. Form inputs need a visible 1px border (3:1).
 
 ## Accessibility basics
-- Text contrast at least WCAG AA (4.5:1). Check muted text against the background.
-- Never use colour alone: pair severity colour with a label or icon.
-- Visible focus ring on every interactive element. Keyboard reachable.
+- Text contrast at least 4.5:1. Check any new colour pair before using it.
+- Visible focus ring on every interactive element, keyboard reachable.
 - Icon-only buttons get an `aria-label`. Inputs get a `<label>`.
+- Charts animate on load: wait about 2 seconds before screenshots or demos.

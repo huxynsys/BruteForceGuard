@@ -29,8 +29,8 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [x] 18. Fill in the README "Demo script" with real commands. Run the reviewer agent.
 
 ## D. Nice-to-haves (only after C is green)
-- [ ] 19. Restyle tokens in `index.css` to the flat style, then check contrast.
-- [ ] 20. Restyle tables and cards, one page per task: Dashboard, Alerts, Alert detail, Sessions, IPs.
+- [x] 19. DECIDED (owner): keep the light theme. Fixed WCAG AA contrast for muted text and the accent; `design.md` rewritten to match.
+- [x] 20. CUT: no restyle (see 19). Login inputs got visible borders.
 - [ ] 21. CSV export endpoint and button, with tests.
 - [ ] 22. Webhook notification service and settings field, with tests.
 - [ ] 23. GitHub Actions CI for backend and frontend tests.
