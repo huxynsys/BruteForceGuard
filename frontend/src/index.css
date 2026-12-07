@@ -2006,3 +2006,5 @@ table.data tbody tr:hover { background: #fafcfc; }
 .login-hint { margin: 0 0 8px; color: var(--text-secondary); }
 .login-error { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--danger); border-radius: 6px; color: var(--danger); font-size: 13px; }
 .login-card .neo-button { margin-top: 12px; justify-content: center; }
+.login-card .neo-input { border: 1px solid #9aa4ad; box-shadow: none; background: #fff; }
+.login-card .neo-input:focus-visible { border-color: var(--accent); }

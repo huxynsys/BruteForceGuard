@@ -7,7 +7,7 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [x] 1. Run backend and frontend test suites and the dev stack. Record results and
       confirm each known gap in `requirements.md`. Write findings under "Findings" below.
 - [x] 2. Ask the owner, then delete or move the stray files listed in the gaps. Add them to `.gitignore` where needed.
-- [ ] 3. Make `docker-compose.yml` match the prod compose, or document one command. Check `.env.example` for the demo defaults.
+- [x] 3. Run the real stack. Done with `docker-compose.prod.yml` (the dev compose stays db + API only).
 
 ## B. Login (req 1 to 3, 10)
 - [x] 4. Add `lib/session.ts` with tests (store, read, clear token).
@@ -43,7 +43,8 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
          in the prod compose, so login limits and audit use the real client IP. Otherwise a stranger can lock `admin`.
       c) Refuse placeholder `change-this-*` passwords when `APP_ENV=production`.
       d) Guard against `VITE_*` tokens being set in a public build.
-      e) Start Docker, run the full stack once, and complete the demo script by hand.
+      e) After a backend redeploy, restart the proxy (Nginx caches the backend address) or add a resolver.
+      f) Before the hosted demo, run `python scripts/smoke_stack.py --base-url <url> --password <admin pw>`.
 - [ ] 26. Full demo rehearsal from a clean database. Fix only blockers. Run the reviewer agent.
 
 ## Findings
@@ -65,4 +66,16 @@ Task 1 results:
   an IP does not drop its ingested events on purpose: that would delete attack evidence.
 - Reviewer run after task 18: fixed the missing alert-page title. Items for task 25 are listed there.
 - Test totals now: backend 586, frontend 216.
+- REAL STACK RUN (Docker, PostgreSQL 17, Nginx), found by running it, not by the SQLite tests:
+  1. No migration created `blacklisted_ips.list_type/added_by/expires_at`: every request returned 500
+     on an Alembic-built database. Fixed with migration 0010 plus a model-vs-migration drift test.
+  2. Nginx did not proxy `/health/status`: the System Status page got HTML. Fixed in `nginx.conf`.
+  3. `/events/groups` returned 500: `ILIKE` on an `inet` column, and `group_key` came back as an
+     address object. Fixed in `event_service.py` with a PostgreSQL-dialect test.
+  Verified: `scripts/smoke_stack.py` (all endpoints, real DB) and a headless Chrome walk of the UI
+  (login redirect, wrong password, sign-in, every page, alert panel, full alert page with risk and
+  MITRE, sign out): 19 of 19 pass, no console errors. Recreate-from-scratch also works (`down -v`).
+- THEME MISMATCH: the shipped UI is a flat LIGHT theme with a red accent, not dark with a blue accent.
+  `:root` in `index.css` holds unused dark tokens; later rules override them. `design.md` was
+  written from those tokens. Needs an owner decision before tasks 19 and 20.
 - Machine has Python 3.14 (project targets 3.12), Node 22, Docker 29. No `.env` yet.

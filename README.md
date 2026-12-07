@@ -24,11 +24,11 @@ About five minutes. Start with the stack running and an empty dashboard.
    python scripts/seed_demo.py --base-url http://localhost:8080
    ```
 3. **Watch the Dashboard.** New alerts appear within about 5 seconds, no reload.
-4. **Open the critical alert** (`failed_then_success`, from 203.0.113.30). Show the risk score, the MITRE ATT&CK technique, the evidence and the linked attack session.
-5. **Triage it.** Set the status to acknowledged. Open its history to show who changed it and when.
-6. **Block the attacker.** Use "Block Source IP" on the alert, confirm, then open IP Management to show the entry. The Audit Log records it.
+4. **Open the critical alert** (`failed_then_success`, from 203.0.113.30). Click its row for the quick panel (explanation, evidence, related events, IP reputation), then **View details** for the full page: risk score and factors, MITRE ATT&CK technique, and the linked attack session.
+5. **Triage it.** In the panel, click Acknowledge. The change is stored with your username and shows in the alert history.
+6. **Block the attacker.** Click "Block Source IP" in the panel and confirm, then open IP Management to show the entry. The Audit Log records it.
 
-Running the seeder again is safe: repeat detections merge into the existing alerts. To start clean, run `docker compose -f docker-compose.prod.yml down -v`.
+Running the seeder again is safe: repeat detections merge into open alerts (an acknowledged alert gets a new one). To start clean, run `docker compose -f docker-compose.prod.yml down -v`.
 
 ---
 
