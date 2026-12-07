@@ -2,20 +2,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import { logout } from '../../api/auth'
 import { clearSession, getSession } from '../../lib/session'
+import { pageTitleFor } from '../../lib/pageTitles'
 import { useApi, POLL_INTERVAL } from '../../hooks/useApi'
 import { fetchHealth } from '../../api/dashboard'
 import LiveStatusIndicator from './LiveStatusIndicator'
 
-const PAGE_TITLES: Record<string, { title: string; subtitle: string }> = {
-  '/': { title: 'Security Overview', subtitle: 'Real-time authentication threat monitoring' },
-  '/events': { title: 'Authentication Events', subtitle: 'Raw authentication activity' },
-  '/alerts': { title: 'Alerts', subtitle: 'Detection engine output' },
-  '/sessions': { title: 'Attack Sessions', subtitle: 'Correlated attack activity' },
-  '/ip-management': { title: 'IP Management', subtitle: 'Blocklist and whitelist controls' },
-  '/analytics': { title: 'Analytics', subtitle: 'Visual threat analysis' },
-  '/audit': { title: 'Security Audit Log', subtitle: 'Immutable trail of security-sensitive actions' },
-  '/settings': { title: 'Settings', subtitle: 'Dashboard configuration' },
-}
 
 function formatTime(date: Date): string {
   return date.toLocaleTimeString([], {
@@ -39,10 +30,7 @@ export default function Topbar() {
     POLL_INTERVAL,
   )
 
-  const page = PAGE_TITLES[location.pathname] ?? {
-    title: 'Session Details',
-    subtitle: 'Attack session forensics',
-  }
+  const page = pageTitleFor(location.pathname)
 
   const healthy = !error && data?.status === 'healthy'
 

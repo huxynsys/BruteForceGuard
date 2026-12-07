@@ -21,12 +21,12 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 ## C. Seeder and live flow (req 4 to 9)
 - [x] 11. Create `scripts/seed_demo.py` with the spray scenario. Test the event builder.
 - [x] 12. Add brute-force and failed-then-success scenarios and idempotence test (`--reset` cut).
-- [ ] 13. Verify alerts appear on the dashboard within 10 seconds. Fix and test if not.
-- [ ] 14. Verify alert detail shows risk, MITRE, evidence and session. Fix and test gaps.
-- [ ] 15. Verify triage persists and shows in history. Fix and test gaps.
-- [ ] 16. Verify IP block listing and enforcement on events. Fix and test gaps.
-- [ ] 17. Write `test_demo_flow.py` (backend end-to-end) and the frontend flow test.
-- [ ] 18. Fill in the README "Demo script" with real commands. Run the reviewer agent.
+- [x] 13. Verify alerts appear on the dashboard within 10 seconds. Fix and test if not.
+- [x] 14. Verify alert detail shows risk, MITRE, evidence and session. Fix and test gaps.
+- [x] 15. Verify triage persists and shows in history. Fix and test gaps.
+- [x] 16. Verify IP block listing and enforcement on events. Fix and test gaps.
+- [x] 17. Write `test_demo_flow.py` (backend end-to-end) and the frontend flow test.
+- [x] 18. Fill in the README "Demo script" with real commands. Run the reviewer agent.
 
 ## D. Nice-to-haves (only after C is green)
 - [ ] 19. Restyle tokens in `index.css` to the flat style, then check contrast.
@@ -37,7 +37,13 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [ ] 24. `/metrics` endpoint (cut first if short on time).
 
 ## E. Final (reserve the last 30 minutes)
-- [ ] 25. Hosted deploy check: production compose on the hosted URL, change default passwords.
+- [ ] 25. Hosted deploy check (from the reviewer; none block the localhost demo):
+      a) Ingest `POST /events/` has no auth: add an ingest token (seeder `--token`, collectors) or restrict at Nginx.
+      b) Backend sees the proxy IP: set nginx `X-Forwarded-For $remote_addr` and uvicorn `FORWARDED_ALLOW_IPS`
+         in the prod compose, so login limits and audit use the real client IP. Otherwise a stranger can lock `admin`.
+      c) Refuse placeholder `change-this-*` passwords when `APP_ENV=production`.
+      d) Guard against `VITE_*` tokens being set in a public build.
+      e) Start Docker, run the full stack once, and complete the demo script by hand.
 - [ ] 26. Full demo rehearsal from a clean database. Fix only blockers. Run the reviewer agent.
 
 ## Findings
@@ -55,4 +61,8 @@ Task 1 results:
 - Finding: `POST /events/` has no auth. Fine for the demo, but a public hosted URL lets
   anyone inject events. Decide in task 25 (options: proxy allowlist, or an ingest token).
 - Finding: the IP block check uses the TCP client address, not the event `source_ip`. Task 16 fixes it.
+- Tasks 13 to 16 verified by code and by `test_demo_flow.py` (live feed polls every 5 s). Blocking
+  an IP does not drop its ingested events on purpose: that would delete attack evidence.
+- Reviewer run after task 18: fixed the missing alert-page title. Items for task 25 are listed there.
+- Test totals now: backend 586, frontend 216.
 - Machine has Python 3.14 (project targets 3.12), Node 22, Docker 29. No `.env` yet.

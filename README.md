@@ -5,23 +5,30 @@
 ## Run it
 
 ```bash
-cp .env.example .env            # set secrets and AUTH_BOOTSTRAP_ADMIN_*
+cp .env.example .env
+# edit .env: set POSTGRES_PASSWORD (and the same password inside DATABASE_URL)
+#            and AUTH_BOOTSTRAP_ADMIN_PASSWORD (the first admin login)
 docker compose -f docker-compose.prod.yml up -d --build
-# open http://localhost:8080
+# open http://localhost:8080 and sign in as "admin"
 ```
 
 Development setup, tests and configuration are described further down.
 
 ## Demo script
 
-_To be filled in after the demo flow works end to end._
+About five minutes. Start with the stack running and an empty dashboard.
 
-1. Log in as admin.
-2. Run the demo seeder.
-3. Watch alerts appear live.
-4. Open an alert (risk score, MITRE, session).
-5. Triage it.
-6. Block the attacking IP.
+1. **Sign in** at http://localhost:8080 as `admin` with your bootstrap password.
+2. **Replay an attack** in a terminal. It sends 3 attackers (password spraying, brute force, account takeover) with a short pause between events:
+   ```bash
+   python scripts/seed_demo.py --base-url http://localhost:8080
+   ```
+3. **Watch the Dashboard.** New alerts appear within about 5 seconds, no reload.
+4. **Open the critical alert** (`failed_then_success`, from 203.0.113.30). Show the risk score, the MITRE ATT&CK technique, the evidence and the linked attack session.
+5. **Triage it.** Set the status to acknowledged. Open its history to show who changed it and when.
+6. **Block the attacker.** Use "Block Source IP" on the alert, confirm, then open IP Management to show the entry. The Audit Log records it.
+
+Running the seeder again is safe: repeat detections merge into the existing alerts. To start clean, run `docker compose -f docker-compose.prod.yml down -v`.
 
 ---
 
@@ -35,8 +42,8 @@ results in an analyst dashboard with risk scoring, MITRE ATT&CK mapping,
 RBAC, and a full security audit trail — all self-hosted, with no external
 threat-intelligence dependency.
 
-> Version **0.5.0** · Phases 1–9 complete · Backend **564 tests** ✅ ·
-> Frontend **212 tests** ✅
+> Version **0.5.0** · Phases 1–9 complete · Backend **586 tests** ✅ ·
+> Frontend **216 tests** ✅
 
 ---
 
@@ -284,11 +291,11 @@ Each targets `POST /api/v1/events/` (endpoint + token in `collectors/.env`).
 ## Testing
 
 ```powershell
-# Backend — 564 tests, in-memory SQLite (no database needed)
+# Backend — 586 tests, in-memory SQLite (no database needed)
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 
-# Frontend — 212 tests
+# Frontend — 216 tests
 cd frontend
 npm run test -- --run
 
