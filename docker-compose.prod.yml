@@ -49,6 +49,11 @@ services:
 
     env_file:
       - ${ENV_FILE:-.env}
+    environment:
+      # Only the Nginx proxy can reach this container (no published port), and
+      # it overwrites X-Forwarded-For, so uvicorn may trust the header. This gives
+      # the audit log, login rate limit and IP blocklist the real client address.
+      FORWARDED_ALLOW_IPS: "*"
 
     depends_on:
       postgres:
