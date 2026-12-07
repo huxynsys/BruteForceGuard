@@ -120,6 +120,18 @@ def main(argv: list[str] | None = None) -> int:
             status, _, _ = client.call("GET", f"/api/v1/attack-sessions/{first['session_id']}")
             check("attack session detail", status == 200)
 
+    # Demo step 6: block the takeover attacker and see it listed (409 = already blocked).
+    status, _, _ = client.call("POST", "/api/v1/blacklist/", {
+        "entry_type": "SINGLE", "list_type": "BLOCKLIST",
+        "ip_address": seed_demo.TAKEOVER_IP, "description": "smoke test",
+    })
+    check("block an IP", status in (201, 409), f"(HTTP {status})")
+    status, _, raw = client.call("GET", "/api/v1/blacklist/?limit=100")
+    listed = status == 200 and seed_demo.TAKEOVER_IP in raw
+    check("blocked IP is listed", listed)
+    status, ctype, raw = client.call("GET", "/api/v1/alerts/export?severity=critical")
+    check("CSV export", status == 200 and "csv" in ctype and raw.startswith("id,created_at"), f"(HTTP {status})")
+
     print(f"\n{len(failures)} failed" if failures else "\nall checks passed")
     return 1 if failures else 0
 

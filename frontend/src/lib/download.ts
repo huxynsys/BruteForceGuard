@@ -7,5 +7,6 @@ export function saveBlob(blob: Blob, filename: string): void {
   document.body.appendChild(link)
   link.click()
   link.remove()
-  URL.revokeObjectURL(url)
+  // Revoke later: Firefox and Safari can cancel the download if the URL vanishes at once.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
