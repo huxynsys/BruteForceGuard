@@ -1,0 +1,44 @@
+# Tasks: finish-for-demo
+
+Each task is 10 to 15 minutes. The app runs and tests pass after every task.
+Mark done with [x]. Requirement numbers refer to `requirements.md`.
+
+## A. Verify and clean
+- [ ] 1. Run backend and frontend test suites and the dev stack. Record results and
+      confirm each known gap in `requirements.md`. Write findings under "Findings" below.
+- [ ] 2. Ask the owner, then delete or move the stray files listed in the gaps. Add them to `.gitignore` where needed.
+- [ ] 3. Make `docker-compose.yml` match the prod compose, or document one command. Check `.env.example` for the demo defaults.
+
+## B. Login (req 1 to 3, 10)
+- [ ] 4. Add `lib/session.ts` with tests (store, read, clear token).
+- [ ] 5. Add `pages/Login.tsx` with loading and error states, plus component test.
+- [ ] 6. Add `AuthGate` and the `/login` route. Redirect when no session.
+- [ ] 7. Add axios request and 401 interceptors in `api/client.ts`, with tests.
+- [ ] 8. Backend: accept session tokens on triage, audit and IP endpoints. Tests for admin and analyst roles.
+- [ ] 9. Remove the need for `VITE_*` tokens in the bundle. Update `.env.example` and tests.
+- [ ] 10. Add login rate limiting with tests.
+
+## C. Seeder and live flow (req 4 to 9)
+- [ ] 11. Create `scripts/seed_demo.py` with the spray scenario. Test the event builder.
+- [ ] 12. Add brute-force and failed-then-success scenarios, `--reset`, and idempotence test.
+- [ ] 13. Verify alerts appear on the dashboard within 10 seconds. Fix and test if not.
+- [ ] 14. Verify alert detail shows risk, MITRE, evidence and session. Fix and test gaps.
+- [ ] 15. Verify triage persists and shows in history. Fix and test gaps.
+- [ ] 16. Verify IP block listing and enforcement on events. Fix and test gaps.
+- [ ] 17. Write `test_demo_flow.py` (backend end-to-end) and the frontend flow test.
+- [ ] 18. Fill in the README "Demo script" with real commands. Run the reviewer agent.
+
+## D. Nice-to-haves (only after C is green)
+- [ ] 19. Restyle tokens in `index.css` to the flat style, then check contrast.
+- [ ] 20. Restyle tables and cards, one page per task: Dashboard, Alerts, Alert detail, Sessions, IPs.
+- [ ] 21. CSV export endpoint and button, with tests.
+- [ ] 22. Webhook notification service and settings field, with tests.
+- [ ] 23. GitHub Actions CI for backend and frontend tests.
+- [ ] 24. `/metrics` endpoint (cut first if short on time).
+
+## E. Final (reserve the last 30 minutes)
+- [ ] 25. Hosted deploy check: production compose on the hosted URL, change default passwords.
+- [ ] 26. Full demo rehearsal from a clean database. Fix only blockers. Run the reviewer agent.
+
+## Findings
+(Task 1 fills this in.)
