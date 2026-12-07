@@ -89,6 +89,12 @@ class Settings(BaseSettings):
     # passwords.  Lowered automatically by the test suite for speed.
     auth_password_iterations: int = 600_000
 
+    # Alert notifications: POST a JSON message to this URL (Slack, Discord, Teams
+    # or any HTTP endpoint) when a NEW alert at or above the minimum severity is
+    # raised.  Empty = off.  Treat the URL as a secret: it is never logged.
+    alert_webhook_url: str = ""
+    alert_webhook_min_severity: str = "critical"
+    alert_webhook_timeout_seconds: float = 3.0
     # Tokens that may POST authentication events (collectors, the demo seeder).
     # Comma-separated.  Empty = ingest stays open (fine on localhost); set it
     # for any host reachable by others, or anyone can inject fake events.
@@ -131,6 +137,22 @@ class Settings(BaseSettings):
                 f"{', '.join(VALID_ENVIRONMENTS)}; got {value!r}"
             )
         return normalized
+
+    @field_validator("alert_webhook_url")
+    @classmethod
+    def _validate_webhook_url(cls, value: str) -> str:
+        value = value.strip()
+        if value and not value.lower().startswith(("http://", "https://")):
+            raise ValueError("ALERT_WEBHOOK_URL must start with http:// or https://")
+        return value
+
+    @field_validator("alert_webhook_min_severity")
+    @classmethod
+    def _validate_webhook_severity(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in ("low", "medium", "high", "critical"):
+            raise ValueError("ALERT_WEBHOOK_MIN_SEVERITY must be low, medium, high or critical")
+        return value
 
     @field_validator("log_level")
     @classmethod

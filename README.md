@@ -54,7 +54,7 @@ results in an analyst dashboard with risk scoring, MITRE ATT&CK mapping,
 RBAC, and a full security audit trail — all self-hosted, with no external
 threat-intelligence dependency.
 
-> Version **0.5.0** · Phases 1–9 complete · Backend **602 tests** ✅ ·
+> Version **0.5.0** · Phases 1–9 complete · Backend **626 tests** ✅ ·
 > Frontend **216 tests** ✅
 
 ---
@@ -106,6 +106,8 @@ threat-intelligence dependency.
   errors, queue depth) from the authenticated `GET /health/status`
   surface; liveness (`GET /health`) and readiness (`GET /health/ready`)
   are reported as distinct probes.
+- **Alert notifications** — optional webhook (Slack, Discord, Teams or any URL) for new
+  critical alerts, set with `ALERT_WEBHOOK_URL`; plus CSV export of any filtered alert list.
 - **Health & readiness probes**, graceful shutdown, Alembic migrations,
   structured logging, CORS hardening, and a production Docker Compose stack
   behind an Nginx reverse proxy.
@@ -303,7 +305,7 @@ Each targets `POST /api/v1/events/` (endpoint + token in `collectors/.env`).
 ## Testing
 
 ```powershell
-# Backend — 602 tests, in-memory SQLite (no database needed)
+# Backend — 626 tests, in-memory SQLite (no database needed)
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 

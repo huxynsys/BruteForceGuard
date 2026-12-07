@@ -3,6 +3,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.services.notification_service import notify_alert
 from app.api.deps import Principal, require_reader, require_ingest
 from app.core.metrics import system_metrics
 from app.db.database import get_db
@@ -98,6 +99,8 @@ def create_event(
                 result.rule_id,
                 new_event.id,
             )
+        # Notify after enrichment so the message carries the risk score.
+        notify_alert(result.alert)
 
     # 6. Return the created authentication event
     return new_event
