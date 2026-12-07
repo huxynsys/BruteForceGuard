@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
@@ -67,11 +68,14 @@ def build_scenarios(now: datetime | None = None) -> dict[str, list[dict]]:
     }
 
 
-def post_event(base_url: str, event: dict, timeout: float = 10.0) -> None:
+def post_event(base_url: str, event: dict, timeout: float = 10.0, token: str | None = None) -> None:
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
     request = urllib.request.Request(
         base_url.rstrip("/") + "/api/v1/events/",
         data=json.dumps(event).encode(),
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
@@ -83,6 +87,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default="http://localhost:8080")
     parser.add_argument("--scenario", default="all", choices=["all", "spray", "brute", "takeover"])
     parser.add_argument("--delay", type=float, default=0.3, help="seconds between events")
+    parser.add_argument(
+        "--token",
+        default=os.environ.get("BFG_INGEST_TOKEN"),
+        help="ingest token (env BFG_INGEST_TOKEN); needed when INGEST_API_TOKENS is set",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print events, send nothing")
     args = parser.parse_args(argv)
 
@@ -96,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(json.dumps(event))
                 continue
             try:
-                post_event(args.base_url, event)
+                post_event(args.base_url, event, token=args.token)
             except urllib.error.HTTPError as exc:
                 print(f"  rejected: HTTP {exc.code} {exc.read().decode()[:120]}", file=sys.stderr)
                 return 1

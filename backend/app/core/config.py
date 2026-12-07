@@ -23,6 +23,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 VALID_ENVIRONMENTS = ("development", "test", "staging", "production")
 
+#: Marker used by every sample secret in ``.env.example``.
+PLACEHOLDER_MARKER = "change-this"
+
 VALID_LOG_LEVELS = ("CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET")
 
 #: Origins allowed when ``CORS_ALLOWED_ORIGINS`` is unset outside production.
@@ -86,6 +89,10 @@ class Settings(BaseSettings):
     # passwords.  Lowered automatically by the test suite for speed.
     auth_password_iterations: int = 600_000
 
+    # Tokens that may POST authentication events (collectors, the demo seeder).
+    # Comma-separated.  Empty = ingest stays open (fine on localhost); set it
+    # for any host reachable by others, or anyone can inject fake events.
+    ingest_api_tokens: str = ""
     # First-run bootstrap administrator.  Created at startup when the password
     # is non-empty and the username does not exist yet; never overwritten
     # afterwards (rotate via PATCH /api/v1/users/{id}).  Empty = disabled.
@@ -169,6 +176,15 @@ class Settings(BaseSettings):
                 "CREATE_ALL_ON_STARTUP must be disabled when "
                 "APP_ENV=production; use Alembic migrations"
             )
+        for name, value in (
+            ("DATABASE_URL", self.database_url),
+            ("AUTH_BOOTSTRAP_ADMIN_PASSWORD", self.auth_bootstrap_admin_password),
+        ):
+            if PLACEHOLDER_MARKER in value:
+                raise ConfigurationError(
+                    f"{name} still contains the '{PLACEHOLDER_MARKER}' placeholder "
+                    "from .env.example; set a real secret when APP_ENV=production"
+                )
         return self
 
     # ------------------------------------------------------------------
@@ -198,6 +214,14 @@ class Settings(BaseSettings):
     def cors_allow_credentials(self) -> bool:
         # A wildcard origin cannot be combined with credentials.
         return "*" not in self.cors_origins
+
+    @property
+    def ingest_api_token_list(self) -> list[str]:
+        return [
+            token.strip()
+            for token in self.ingest_api_tokens.split(",")
+            if token.strip()
+        ]
 
     @property
     def ip_management_api_token_list(self) -> list[str]:

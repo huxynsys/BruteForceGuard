@@ -78,3 +78,24 @@ def test_attack_sessions_are_created(seeded, client, reader_headers):
     body = response.json()
     sessions = body["items"] if isinstance(body, dict) else body
     assert len(sessions) >= 1
+
+
+def test_seeder_sends_the_ingest_token_only_when_given(monkeypatch):
+    seen = []
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"{}"
+
+    monkeypatch.setattr(seed_demo.urllib.request, "urlopen", lambda req, timeout=0: seen.append(req) or _Resp())
+    event = seed_demo.build_scenarios()["brute"][0]
+    seed_demo.post_event("http://x", event, token="abc")
+    seed_demo.post_event("http://x", event)
+    assert seen[0].get_header("Authorization") == "Bearer abc"
+    assert seen[1].get_header("Authorization") is None

@@ -25,6 +25,7 @@ Status-code contract (kept consistent with the pre-existing endpoints):
 
 from __future__ import annotations
 
+import hmac
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -192,6 +193,36 @@ def require_reader(
 
     return principal
 
+
+# ---------------------------------------------------------------------------
+# require_ingest: who may submit authentication events
+# ---------------------------------------------------------------------------
+def require_ingest(
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    db: Session = Depends(get_db),
+) -> None:
+    """Guard ``POST /api/v1/events/``.
+
+    With no ``INGEST_API_TOKENS`` configured ingest stays open (local demo,
+    existing collectors).  Once tokens are configured, the caller needs one of
+    them (collectors, seeder) or a live login session.  Tokens are compared
+    in constant time.  Rejections are not written to the audit log, so an
+    unauthenticated flood cannot fill it.
+    """
+    tokens = settings.ingest_api_token_list
+    if not tokens:
+        return
+    token = bearer_token(authorization)
+    if token is not None:
+        if any(hmac.compare_digest(token, allowed) for allowed in tokens):
+            return
+        if _session_principal(db, token) is not None:
+            return
+    raise HTTPException(
+        status_code=401,
+        detail="Authentication required to submit events",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 # ---------------------------------------------------------------------------
 # require_admin: admin role only

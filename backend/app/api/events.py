@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from app.api.deps import Principal, require_reader
+from app.api.deps import Principal, require_reader, require_ingest
 from app.core.metrics import system_metrics
 from app.db.database import get_db
 from app.schemas.auth_event import (
@@ -33,6 +33,7 @@ router = APIRouter(
 def create_event(
     event_data: AuthEventCreate,
     db: Session = Depends(get_db),
+    _: None = Depends(require_ingest),
 ):
     """Create an authentication event and run detection."""
 

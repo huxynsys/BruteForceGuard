@@ -65,6 +65,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--base-url", default="http://localhost:8080")
     parser.add_argument("--username", default="admin")
     parser.add_argument("--password", default=os.environ.get("BFG_ADMIN_PASSWORD", ""))
+    parser.add_argument("--ingest-token", default=os.environ.get("BFG_INGEST_TOKEN"))
     parser.add_argument("--no-seed", action="store_true", help="skip replaying the demo attack")
     args = parser.parse_args(argv)
     failures: list[str] = []
@@ -77,6 +78,9 @@ def main(argv: list[str] | None = None) -> int:
     anon = Client(args.base_url)
     status, _, _ = anon.call("GET", "/api/v1/alerts/")
     check("anonymous API access is rejected", status == 401, f"(got {status})")
+    if args.ingest_token:
+        status, _, _ = anon.call("POST", "/api/v1/events/", seed_demo.build_scenarios()["brute"][0])
+        check("anonymous event ingest is rejected", status == 401, f"(got {status})")
 
     status, _, raw = anon.call("POST", "/api/v1/auth/login", {"username": args.username, "password": args.password})
     check("admin login", status == 200, f"(got {status})")
@@ -85,7 +89,10 @@ def main(argv: list[str] | None = None) -> int:
     client = Client(args.base_url, json.loads(raw)["access_token"])
 
     if not args.no_seed:
-        code = seed_demo.main(["--base-url", args.base_url, "--delay", "0.05"])
+        seed_args = ["--base-url", args.base_url, "--delay", "0.05"]
+        if args.ingest_token:
+            seed_args += ["--token", args.ingest_token]
+        code = seed_demo.main(seed_args)
         check("seeder ran", code == 0)
 
     for path in LIST_ENDPOINTS:
