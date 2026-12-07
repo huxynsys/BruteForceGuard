@@ -14,6 +14,18 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 Development setup, tests and configuration are described further down.
 
+### Before you expose it to others (hosted demo)
+
+- Set strong values in `.env`: `POSTGRES_PASSWORD` (and the same one inside `DATABASE_URL`) and
+  `AUTH_BOOTSTRAP_ADMIN_PASSWORD`. With `APP_ENV=production` the app refuses to start if either
+  still contains the `change-this` placeholder.
+- Set `INGEST_API_TOKENS` to a long random value, and give the same value to collectors as
+  `BFG_INGEST_TOKEN`. Without it, anyone who can reach the URL can inject fake events.
+- Put TLS in front (load balancer or CDN). Behind a CDN, restore the real client address in Nginx
+  first, or the audit log, login limits and IP blocking will see the CDN.
+- After redeploying only the backend, restart the proxy: `docker compose -f docker-compose.prod.yml restart proxy`.
+- Check the live stack: `python scripts/smoke_stack.py --base-url <url> --password <admin password> --ingest-token <token>`.
+
 ## Demo script
 
 About five minutes. Start with the stack running and an empty dashboard.
@@ -21,7 +33,7 @@ About five minutes. Start with the stack running and an empty dashboard.
 1. **Sign in** at http://localhost:8080 as `admin` with your bootstrap password.
 2. **Replay an attack** in a terminal. It sends 3 attackers (password spraying, brute force, account takeover) with a short pause between events:
    ```bash
-   python scripts/seed_demo.py --base-url http://localhost:8080
+   python scripts/seed_demo.py --base-url http://localhost:8080   # add --token <ingest token> if you set one
    ```
 3. **Watch the Dashboard.** New alerts appear within about 5 seconds, no reload.
 4. **Open the critical alert** (`failed_then_success`, from 203.0.113.30). Click its row for the quick panel (explanation, evidence, related events, IP reputation), then **View details** for the full page: risk score and factors, MITRE ATT&CK technique, and the linked attack session.
@@ -42,7 +54,7 @@ results in an analyst dashboard with risk scoring, MITRE ATT&CK mapping,
 RBAC, and a full security audit trail — all self-hosted, with no external
 threat-intelligence dependency.
 
-> Version **0.5.0** · Phases 1–9 complete · Backend **591 tests** ✅ ·
+> Version **0.5.0** · Phases 1–9 complete · Backend **602 tests** ✅ ·
 > Frontend **216 tests** ✅
 
 ---
@@ -291,7 +303,7 @@ Each targets `POST /api/v1/events/` (endpoint + token in `collectors/.env`).
 ## Testing
 
 ```powershell
-# Backend — 591 tests, in-memory SQLite (no database needed)
+# Backend — 602 tests, in-memory SQLite (no database needed)
 cd backend
 ..\.venv\Scripts\python.exe -m pytest -q
 

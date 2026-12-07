@@ -37,8 +37,10 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 - [ ] 24. `/metrics` endpoint (cut first if short on time).
 
 ## E. Final (reserve the last 30 minutes)
-- [ ] 25. Hosted deploy check (from the reviewer; none block the localhost demo):
-      a) Ingest `POST /events/` has no auth: add an ingest token (seeder `--token`, collectors) or restrict at Nginx.
+- [x] 25. Hosted deploy check (from the reviewer; none block the localhost demo):
+      DONE: a) ingest token (`INGEST_API_TOKENS`, off = open) b) Nginx overwrites X-Forwarded-For, backend trusts it
+      c) placeholder passwords refused in production d) not needed: `.dockerignore` excludes `.env*` e) README note f) smoke script.
+      (original notes follow) a) Ingest `POST /events/` has no auth: add an ingest token (seeder `--token`, collectors) or restrict at Nginx.
       b) Backend sees the proxy IP: set nginx `X-Forwarded-For $remote_addr` and uvicorn `FORWARDED_ALLOW_IPS`
          in the prod compose, so login limits and audit use the real client IP. Otherwise a stranger can lock `admin`.
       c) Refuse placeholder `change-this-*` passwords when `APP_ENV=production`.
