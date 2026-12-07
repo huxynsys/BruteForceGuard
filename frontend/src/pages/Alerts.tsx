@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Download, RefreshCw } from 'lucide-react'
 import { useApi } from '../hooks/useApi'
 import { useLiveRefresh } from '../hooks/useLive'
-import { fetchAlertsPage, updateAlertStatus } from '../api/alerts'
+import { exportAlertsCsv, fetchAlertsPage, updateAlertStatus } from '../api/alerts'
+import { saveBlob } from '../lib/download'
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
 import { StatusBadge } from '../components/ui/Cards'
 import AlertTable from '../components/alerts/AlertTable'
@@ -44,6 +45,7 @@ export default function Alerts() {
   const [pendingId, setPendingId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [exporting, setExporting] = useState(false)
   /** Alert whose details side panel is open. */
   const [selectedId, setSelectedId] = useState<number | null>(null)
 
@@ -114,6 +116,17 @@ export default function Alerts() {
     clearFeedbacks()
   }
 
+  const handleExport = async () => {
+    setExporting(true)
+    setActionError(null)
+    try {
+      saveBlob(await exportAlertsCsv(filters), 'bruteforceguard-alerts.csv')
+    } catch {
+      setActionError('Could not export alerts. Please try again.')
+    } finally {
+      setExporting(false)
+    }
+  }
   const clearFilters = () => {
     setSearchInput('')
     setSearch('')
@@ -247,6 +260,15 @@ export default function Alerts() {
           <RefreshCw size={14} aria-hidden="true" />
         </button>
 
+        <button
+          className="neo-button"
+          type="button"
+          aria-label="Export alerts as CSV"
+          disabled={exporting}
+          onClick={() => void handleExport()}
+        >
+          <Download size={14} aria-hidden="true" /> {exporting ? 'Exporting...' : 'Export CSV'}
+        </button>
         <span className="toolbar-meta mono">
           {loading
             ? 'Refreshing...'

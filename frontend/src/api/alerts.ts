@@ -143,3 +143,12 @@ export async function fetchAlertHistory(
   )
   return response.data
 }
+
+/** Download the alerts matching `filters` as CSV (`GET /api/v1/alerts/export`). */
+export async function exportAlertsCsv(filters: AlertFilters = {}): Promise<Blob> {
+  const response = await api.get<Blob>('/api/v1/alerts/export', {
+    params: filterParams(filters),
+    responseType: 'blob',
+  })
+  return response.data
+}

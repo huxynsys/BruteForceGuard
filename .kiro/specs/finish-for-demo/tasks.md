@@ -31,7 +31,7 @@ Mark done with [x]. Requirement numbers refer to `requirements.md`.
 ## D. Nice-to-haves (only after C is green)
 - [x] 19. DECIDED (owner): keep the light theme. Fixed WCAG AA contrast for muted text and the accent; `design.md` rewritten to match.
 - [x] 20. CUT: no restyle (see 19). Login inputs got visible borders.
-- [ ] 21. CSV export endpoint and button, with tests.
+- [x] 21. CSV export endpoint and button, with tests.
 - [ ] 22. Webhook notification service and settings field, with tests.
 - [ ] 23. GitHub Actions CI for backend and frontend tests.
 - [ ] 24. `/metrics` endpoint (cut first if short on time).

@@ -31,10 +31,11 @@ captured by the dynamic one.
 
 from dataclasses import dataclass
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from sqlalchemy.orm import Session
 
 from app.api.deps import Principal, bearer_token, require_reader
+from app.services.alert_export import alerts_to_csv
 from app.core.config import settings
 from app.core.detection_config import get_detection_rule
 from app.db.database import get_db
@@ -237,6 +238,35 @@ def get_alert_stats(
         status=status.value if status else None,
         alert_type=alert_type,
         search=search,
+    )
+
+
+@router.get("/export")
+def export_alerts(
+    db: Session = Depends(get_db),
+    _: Principal = Depends(require_reader),
+    severity: AlertSeverity | None = Query(default=None),
+    status: AlertStatus | None = Query(default=None),
+    alert_type: str | None = Query(default=None, max_length=100),
+    search: str | None = Query(default=None, max_length=255),
+    limit: int = Query(default=5000, ge=1, le=5000),
+):
+    """Download the filtered alerts (newest first, at most 5000) as CSV."""
+    alerts = AlertService(db).list_alerts(
+        skip=0,
+        limit=limit,
+        severity=severity.value if severity else None,
+        status=status.value if status else None,
+        alert_type=alert_type,
+        search=search,
+    )
+    return Response(
+        content=alerts_to_csv(alerts),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="bruteforceguard-alerts.csv"',
+            "Cache-Control": "no-store",
+        },
     )
 
 
