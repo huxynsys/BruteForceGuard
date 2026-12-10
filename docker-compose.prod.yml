@@ -80,7 +80,9 @@ services:
         condition: service_healthy
 
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      # Localhost only by default (a tunnel or local reverse proxy connects here).
+      # Set HTTP_BIND=0.0.0.0 only if clients reach this port directly.
+      - "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
 
 volumes:
   postgres_data:

@@ -251,7 +251,9 @@ cp .env.example .env        # APP_ENV=production, real secrets, INGEST_API_TOKEN
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
-- Only the **Nginx proxy** publishes a port (`HTTP_PORT`, default `8080`);
+- Only the **Nginx proxy** publishes a port (`HTTP_PORT`, default `8080`), bound to `127.0.0.1` so only a
+  local tunnel or reverse proxy can reach it. Set `HTTP_BIND=0.0.0.0` only if clients connect to the port directly;
+  then also review the `set_real_ip_from` trust in `nginx/nginx.conf`;
   PostgreSQL and the backend are reachable only on the internal network.
 - The backend image runs `alembic upgrade head` before starting the API.
 - Health: `GET /health` (liveness), `GET /health/ready` (readiness — config

@@ -53,3 +53,20 @@ jobs:
       - run: npm run lint
       - run: npm run test -- --run --pool=threads
       - run: npm run build
+  audit:
+    name: Dependency vulnerability scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Backend: known vulnerabilities in the pinned requirements.
+      - run: pip install pip-audit && pip-audit -r backend/requirements.txt --no-deps --disable-pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Frontend: fail on high or critical advisories.
+      - run: npm audit --audit-level=high
+        working-directory: frontend

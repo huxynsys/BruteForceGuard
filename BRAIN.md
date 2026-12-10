@@ -1533,7 +1533,7 @@ frontend/src/
   1. (Done) GitHub Actions CI exists.
   2. PostgreSQL backups are scripted (`scripts/backup_db.sh`, `scripts/restore_db.sh`, tested against the prod stack); scheduling (cron) is left to the operator.
   3. TLS termination expected at an external load balancer, not handled by Nginx within the repo.
-  4. No dependency vulnerability scanning integrated (e.g., Snyk, Dependabot).
+  4. (Done) Dependabot (`.github/dependabot.yml`) plus a CI `audit` job (`pip-audit`, `npm audit --audit-level=high`). Both were clean on 2026-12-10 after `npm audit fix`.
   5. No centralized log aggregation configured.
   6. Horizontal scaling (backend replicas) is not implemented (login rate limit at the proxy is: 30/min per IP).
   7. Webhook notification for new critical alerts exists; no email integration.

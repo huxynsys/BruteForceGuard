@@ -63,7 +63,7 @@ def test_only_the_proxy_publishes_a_port(prod_compose):
 
     assert published == ["proxy"]
     assert prod_compose["services"]["proxy"]["ports"] == [
-        "${HTTP_PORT:-8080}:80"
+        "${HTTP_BIND:-127.0.0.1}:${HTTP_PORT:-8080}:80"
     ]
 
 
