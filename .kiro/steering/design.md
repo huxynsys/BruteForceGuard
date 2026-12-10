@@ -43,3 +43,18 @@ and overridden. The SECOND (near line 1044) is the live theme. Edit that one onl
   selects use a `#7b8791` 1px border (3:1), buttons are flat and bordered, the selected
   tab is solid dark. Put control changes there, not in the older `neo-` rules above it.
 - Severity colours come from the `--severity-*` tokens everywhere, including charts.
+
+## UX laws applied (keep following them)
+- Jakob's law: use the pattern users know from other tools. Top bar: status on the left,
+  then a divider, then who you are and a separate labelled "Sign out". Never make a
+  username a hidden log-out button. Detail pages keep a "Back to ..." link.
+- Hick's law: show only choices that are valid now. An alert row offers just the moves its
+  status allows (open: Acknowledge, Resolve; acknowledged: Resolve, Reopen; closed: Reopen,
+  admin only), with the likely next step filled in (`neo-button--primary`). Long forms
+  (Settings thresholds) are collapsible groups; a group holding an error opens itself.
+- Fitts's law: frequent targets are at least 32px high (buttons 36px, nav 42px, tabs 38px,
+  44px on narrow screens). Whole table rows are clickable where they open details.
+- Proximity: things that belong together sit together. Filters left, Refresh/Export right
+  (`toolbar-end`). The result count and status chips (`list-head`) sit directly above the
+  table they describe. Pager: info on the left, the four buttons as one group on the right.
+  In a form, label, input and hint form one unit with more space between units.

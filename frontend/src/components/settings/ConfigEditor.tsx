@@ -63,6 +63,10 @@ export default function ConfigEditor() {
     null,
   )
   const [confirmReset, setConfirmReset] = useState(false)
+  // Only one threshold group is open at first; the rest are one click away
+  // (Hick's law: 36 fields at once is too many choices). Groups holding an
+  // invalid value are forced open so an error is never hidden.
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set(['ssh']))
 
   const refresh = useCallback(() => setReloadTick((tick) => tick + 1), [])
 
@@ -267,71 +271,111 @@ export default function ConfigEditor() {
               : ''}
           </p>
 
-          <div className="config-grid">
-            {CONFIG_SERVICE_KEYS.map((service) => (
-              <fieldset
-                key={service}
-                className="config-group"
-                disabled={busy}
-              >
-                <legend className="config-group__legend">
-                  {service.toUpperCase()} thresholds
-                </legend>
-                {serviceFields
-                  .filter((f) => f.path.startsWith(`services.${service}.`))
-                  .map(({ path, value, spec }) => (
-                    <NumberField
-                      key={path}
-                      id={`config-${path}`}
-                      label={`${service.toUpperCase()} · ${spec.label}`}
-                      hint={spec.hint}
-                      value={Number.isNaN(value) ? '' : String(value)}
-                      spec={spec}
-                      error={fieldErrors[path]}
-                      disabled={busy}
-                      onChange={(raw) => handleFieldChange(path, raw)}
-                    />
-                  ))}
-              </fieldset>
-            ))}
-
-            <fieldset className="config-group" disabled={busy}>
-              <legend className="config-group__legend">Rule windows</legend>
-              {ruleFields.map(({ path, value, spec }) => (
-                <NumberField
-                  key={path}
-                  id={`config-${path}`}
-                  label={spec.label}
-                  hint={spec.hint}
-                  value={Number.isNaN(value) ? '' : String(value)}
-                  spec={spec}
-                  error={fieldErrors[path]}
-                  disabled={busy}
-                  onChange={(raw) => handleFieldChange(path, raw)}
-                />
-              ))}
-            </fieldset>
-
-            <fieldset className="config-group" disabled={busy}>
-              <legend className="config-group__legend">
-                Attack session correlation
-              </legend>
-              {sessionFields.map(({ path, value, spec }) => (
-                <NumberField
-                  key={path}
-                  id={`config-${path}`}
-                  label={spec.label}
-                  hint={spec.hint}
-                  value={Number.isNaN(value) ? '' : String(value)}
-                  spec={spec}
-                  error={fieldErrors[path]}
-                  disabled={busy}
-                  onChange={(raw) => handleFieldChange(path, raw)}
-                />
-              ))}
-            </fieldset>
-          </div>
-
+          {(() => {
+            type Group = {
+              key: string
+              title: string
+              fields: typeof fields
+              labelPrefix?: string
+            }
+            const groups: Group[] = [
+              ...CONFIG_SERVICE_KEYS.map((service) => ({
+                key: service,
+                title: `${service.toUpperCase()} thresholds`,
+                labelPrefix: service.toUpperCase(),
+                fields: serviceFields.filter((f) =>
+                  f.path.startsWith(`services.${service}.`),
+                ),
+              })),
+              { key: 'rules', title: 'Rule windows', fields: ruleFields },
+              {
+                key: 'session',
+                title: 'Attack session correlation',
+                fields: sessionFields,
+              },
+            ]
+            const allOpen = groups.every(
+              (g) => openGroups.has(g.key),
+            )
+            return (
+              <>
+                <div className="config-toolbar">
+                  <button
+                    type="button"
+                    className="neo-button neo-button--sm"
+                    onClick={() =>
+                      setOpenGroups(
+                        allOpen ? new Set() : new Set(groups.map((g) => g.key)),
+                      )
+                    }
+                  >
+                    {allOpen ? 'Collapse all' : 'Expand all'}
+                  </button>
+                </div>
+                <div className="config-grid">
+                  {groups.map((group) => {
+                    const errorCount = group.fields.filter(
+                      (f) => fieldErrors[f.path],
+                    ).length
+                    const isOpen = openGroups.has(group.key) || errorCount > 0
+                    return (
+                      <details
+                        key={group.key}
+                        className="config-group"
+                        open={isOpen}
+                        onToggle={(event) => {
+                          const open = event.currentTarget.open
+                          setOpenGroups((prev) => {
+                            if (prev.has(group.key) === open) return prev
+                            const next = new Set(prev)
+                            if (open) next.add(group.key)
+                            else next.delete(group.key)
+                            return next
+                          })
+                        }}
+                      >
+                        <summary className="config-group__summary">
+                          <span className="config-group__legend">
+                            {group.title}
+                          </span>
+                          <span className="config-group__meta">
+                            {group.fields.length}{' '}
+                            {group.fields.length === 1 ? 'setting' : 'settings'}
+                            {errorCount > 0 && (
+                              <span className="config-group__error">
+                                {' · '}
+                                {errorCount} to fix
+                              </span>
+                            )}
+                          </span>
+                        </summary>
+                        <fieldset className="config-group__fields" disabled={busy}>
+                          <legend className="visually-hidden">{group.title}</legend>
+                          {group.fields.map(({ path, value, spec }) => (
+                            <NumberField
+                              key={path}
+                              id={`config-${path}`}
+                              label={
+                                group.labelPrefix
+                                  ? `${group.labelPrefix} · ${spec.label}`
+                                  : spec.label
+                              }
+                              hint={spec.hint}
+                              value={Number.isNaN(value) ? '' : String(value)}
+                              spec={spec}
+                              error={fieldErrors[path]}
+                              disabled={busy}
+                              onChange={(raw) => handleFieldChange(path, raw)}
+                            />
+                          ))}
+                        </fieldset>
+                      </details>
+                    )
+                  })}
+                </div>
+              </>
+            )
+          })()}
           <div className="config-actions">
             <button
               className="neo-button"

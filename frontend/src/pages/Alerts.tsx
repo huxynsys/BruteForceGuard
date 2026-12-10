@@ -252,7 +252,7 @@ export default function Alerts() {
         )}
 
         <button
-          className="neo-button"
+          className="neo-button toolbar-end"
           type="button"
           aria-label="Refresh alerts"
           onClick={refresh}
@@ -269,14 +269,6 @@ export default function Alerts() {
         >
           <Download size={14} aria-hidden="true" /> {exporting ? 'Exporting...' : 'Export CSV'}
         </button>
-        <span className="toolbar-meta mono">
-          {loading
-            ? 'Refreshing...'
-            : hasFilters
-              ? `${plural(total, 'alert')} match`
-              : plural(total, 'alert')}
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
-        </span>
       </form>
 
       {actionError && (
@@ -318,7 +310,9 @@ export default function Alerts() {
         </div>
       )}
 
-      {Object.keys(statusCounts).length > 0 && (
+      {/* Result count and status breakdown describe the table below, so they sit
+          together right above it (Proximity), apart from the filters above. */}
+      <div className="list-head">
         <div className="status-summary" aria-label="Alert status breakdown">
           {ALERT_STATUSES.filter((value) => statusCounts[value]).map((value) => (
             <span key={value} className="status-summary__item">
@@ -327,7 +321,15 @@ export default function Alerts() {
             </span>
           ))}
         </div>
-      )}
+        <span className="toolbar-meta mono">
+          {loading
+            ? 'Refreshing...'
+            : hasFilters
+              ? `${plural(total, 'alert')} match`
+              : plural(total, 'alert')}
+          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
+        </span>
+      </div>
 
       <div className="neo-card">
         {items.length === 0 ? (

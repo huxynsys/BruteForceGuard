@@ -263,19 +263,13 @@ export default function Events() {
           ))}
         </select>
         <button
-          className="neo-button"
+          className="neo-button toolbar-end"
           type="button"
           onClick={refresh}
           disabled={loading}
         >
           <RefreshCw size={14} aria-hidden="true" /> Refresh
         </button>
-        <span className="toolbar-meta mono">
-          {loading && data
-            ? 'Refreshing...'
-            : `${total} group${total === 1 ? '' : 's'}`}
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
-        </span>
       </form>
 
       {error && data && (
@@ -292,6 +286,15 @@ export default function Events() {
           </button>
         </div>
       )}
+
+      <div className="list-head">
+        <span className="toolbar-meta mono">
+          {loading && data
+            ? 'Refreshing...'
+            : `${total} group${total === 1 ? '' : 's'}`}
+          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
+        </span>
+      </div>
 
       <div className="neo-card">
         {items.length === 0 ? (

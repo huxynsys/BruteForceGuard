@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Alert, AlertStatus } from '../../types'
 import { detectionLabel } from '../../lib/detectionLabels'
-import { canTransition, failedAttempts, type TriageRole } from '../../lib/alerts'
+import { canTransition, failedAttempts, isClosedStatus, type TriageRole } from '../../lib/alerts'
 import { TRIAGE_ROLE } from '../../api/client'
 import { getSession } from '../../lib/session'
 import { formatDateTime } from '../../lib/format'
@@ -67,6 +67,11 @@ export default function AlertTable({
             )
             const canResolve = canTransition(alert.status, 'resolved', role)
             const canReopen = canTransition(alert.status, 'open', role)
+            // A closed alert has one sensible next step: reopen it (admins only).
+            // Active alerts get acknowledge / resolve / back-to-open as allowed.
+            const closed = isClosedStatus(alert.status)
+            const showAcknowledge = canAcknowledge && !closed
+            const showResolve = canResolve && !closed
 
             return (
               <tr
@@ -118,36 +123,45 @@ export default function AlertTable({
                     >
                       View details
                     </Link>
-                    <button
-                      type="button"
-                      className="neo-button neo-button--sm"
-                      disabled={busy || !canAcknowledge}
-                      aria-busy={busy}
-                      aria-label={`Acknowledge alert ${alert.id}`}
-                      onClick={() => onStatusChange(alert, 'acknowledged')}
-                    >
-                      Acknowledge
-                    </button>
-                    <button
-                      type="button"
-                      className="neo-button neo-button--sm"
-                      disabled={busy || !canResolve}
-                      aria-busy={busy}
-                      aria-label={`Resolve alert ${alert.id}`}
-                      onClick={() => onStatusChange(alert, 'resolved')}
-                    >
-                      Resolve
-                    </button>
-                    <button
-                      type="button"
-                      className="neo-button neo-button--sm"
-                      disabled={busy || !canReopen}
-                      aria-busy={busy}
-                      aria-label={`Reopen alert ${alert.id}`}
-                      onClick={() => onStatusChange(alert, 'open')}
-                    >
-                      Reopen
-                    </button>
+                    {/* Only the moves that are valid for this alert's status are
+                        offered (Hick's law). The likely next step is filled in so
+                        the eye lands on it first. */}
+                    {showAcknowledge && (
+                      <button
+                        type="button"
+                        className="neo-button neo-button--sm neo-button--primary"
+                        disabled={busy}
+                        aria-busy={busy}
+                        aria-label={`Acknowledge alert ${alert.id}`}
+                        onClick={() => onStatusChange(alert, 'acknowledged')}
+                      >
+                        Acknowledge
+                      </button>
+                    )}
+                    {showResolve && (
+                      <button
+                        type="button"
+                        className={`neo-button neo-button--sm${showAcknowledge ? '' : ' neo-button--primary'}`}
+                        disabled={busy}
+                        aria-busy={busy}
+                        aria-label={`Resolve alert ${alert.id}`}
+                        onClick={() => onStatusChange(alert, 'resolved')}
+                      >
+                        Resolve
+                      </button>
+                    )}
+                    {canReopen && (
+                      <button
+                        type="button"
+                        className={`neo-button neo-button--sm${closed ? ' neo-button--primary' : ''}`}
+                        disabled={busy}
+                        aria-busy={busy}
+                        aria-label={`Reopen alert ${alert.id}`}
+                        onClick={() => onStatusChange(alert, 'open')}
+                      >
+                        Reopen
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>

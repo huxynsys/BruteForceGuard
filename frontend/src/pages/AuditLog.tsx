@@ -205,19 +205,13 @@ export default function AuditLog() {
         )}
 
         <button
-          className="neo-button"
+          className="neo-button toolbar-end"
           type="button"
           onClick={refresh}
           disabled={loading}
         >
           <RefreshCw size={14} aria-hidden="true" /> Refresh
         </button>
-        <span className="toolbar-meta mono">
-          {loading && data
-            ? 'Refreshing...'
-            : `${total} entr${total === 1 ? 'y' : 'ies'}`}
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
-        </span>
       </form>
 
       {error && data && (
@@ -228,6 +222,15 @@ export default function AuditLog() {
           </button>
         </div>
       )}
+
+      <div className="list-head">
+        <span className="toolbar-meta mono">
+          {loading && data
+            ? 'Refreshing...'
+            : `${total} entr${total === 1 ? 'y' : 'ies'}`}
+          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
+        </span>
+      </div>
 
       <section className="neo-card" aria-labelledby="audit-log-title">
         <div className="section-header">

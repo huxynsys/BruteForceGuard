@@ -14,11 +14,13 @@ function renderTable(
     pendingId = null,
     selectedId = null,
     onSelect = noop,
+    role,
   }: {
     onStatusChange?: (alert: Alert, status: AlertStatus) => void
     pendingId?: number | null
     selectedId?: number | null
     onSelect?: (alert: Alert) => void
+    role?: 'analyst' | 'admin'
   } = {},
 ) {
   return render(
@@ -30,6 +32,7 @@ function renderTable(
             <AlertTable
               alerts={alerts}
               onStatusChange={onStatusChange}
+              role={role}
               pendingId={pendingId}
               selectedId={selectedId}
               onSelect={onSelect}
@@ -135,26 +138,54 @@ describe('AlertTable', () => {
 
   it('hides Acknowledge for already-acknowledged alerts', () => {
     renderTable([{ ...alertFixture, id: 9, status: 'acknowledged' }])
-
     expect(
-      screen.getByRole('button', { name: 'Acknowledge alert 9' }),
-    ).toBeDisabled()
+      screen.queryByRole('button', { name: 'Acknowledge alert 9' }),
+    ).not.toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Resolve alert 9' }),
     ).toBeEnabled()
   })
-
-  it('disables both transitions for closed alerts', () => {
-    renderTable([{ ...alertFixture, id: 10, status: 'resolved' }])
-
+  it('offers only Reopen, and only to an admin, for closed alerts', () => {
+    renderTable([{ ...alertFixture, id: 10, status: 'resolved' }], { role: 'admin' })
     expect(
-      screen.getByRole('button', { name: 'Acknowledge alert 10' }),
-    ).toBeDisabled()
+      screen.queryByRole('button', { name: 'Acknowledge alert 10' }),
+    ).not.toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: 'Resolve alert 10' }),
-    ).toBeDisabled()
+      screen.queryByRole('button', { name: 'Resolve alert 10' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Reopen alert 10' }),
+    ).toBeEnabled()
+    expect(
+      screen.getByRole('button', { name: 'Reopen alert 10' }),
+    ).toHaveClass('neo-button--primary')
   })
-
+  it('offers an analyst no triage action on a closed alert', () => {
+    renderTable([{ ...alertFixture, id: 11, status: 'resolved' }], { role: 'analyst' })
+    for (const verb of ['Acknowledge', 'Resolve', 'Reopen']) {
+      expect(
+        screen.queryByRole('button', { name: `${verb} alert 11` }),
+      ).not.toBeInTheDocument()
+    }
+    expect(
+      screen.getByRole('link', { name: 'View details for alert 11' }),
+    ).toBeInTheDocument()
+  })
+  it('does not offer Reopen for an open alert', () => {
+    renderTable()
+    expect(
+      screen.queryByRole('button', { name: 'Reopen alert 1' }),
+    ).not.toBeInTheDocument()
+  })
+  it('marks the likely next step as the primary action', () => {
+    renderTable()
+    expect(
+      screen.getByRole('button', { name: 'Acknowledge alert 1' }),
+    ).toHaveClass('neo-button--primary')
+    expect(
+      screen.getByRole('button', { name: 'Resolve alert 1' }),
+    ).not.toHaveClass('neo-button--primary')
+  })
   it('disables and marks the actions of the alert currently being updated', () => {
     renderTable([alertFixture], { pendingId: alertFixture.id })
 

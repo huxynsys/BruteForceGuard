@@ -2113,3 +2113,84 @@ select.neo-input { padding-right: 30px; }
 .page-content > .page-title { margin: 0; }
 /* Analytics side-by-side panels should not stretch to the tallest neighbour's empty space. */
 .page-content .analytics-grid { align-items: start; }
+
+/* =================== UX laws: Jakob, Hick, Fitts, Proximity =================== */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+/* --- Jakob's law: the usual account area (who am I, then Sign out) --- */
+.topbar-status { gap: 20px; }
+.topbar-group { display: flex; align-items: center; gap: 14px; }
+.topbar-account { padding-left: 20px; border-left: 1px solid #e1e6e8; }
+.topbar-user { display: inline-flex; align-items: center; gap: 7px; color: var(--text-primary); font-size: 12px; }
+.topbar-user__name { font-weight: 650; }
+.topbar-user__role {
+  padding: 2px 7px; border: 1px solid #c4ccd0; border-radius: 999px;
+  color: var(--text-secondary); font-size: 10px; font-weight: 650; letter-spacing: .04em; text-transform: capitalize;
+}
+
+/* --- Hick's law: one obvious next step per row; the rest is quieter --- */
+.neo-button--primary { background: var(--text-primary); border-color: var(--text-primary); color: #fff; }
+.neo-button--primary:hover:not(:disabled) { background: #2a3744; border-color: #2a3744; color: #fff; }
+.neo-button--primary:disabled { background: #8a959b; border-color: #8a959b; color: #fff; opacity: .8; }
+.row-actions .neo-button:not(.neo-button--primary) { font-weight: 550; }
+
+/* Settings thresholds: accordion groups instead of 36 fields at once. */
+.config-toolbar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
+.config-grid { display: flex; flex-direction: column; gap: 10px; }
+.config-group { padding: 0; background: #fff; }
+.config-group__summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 48px; padding: 0 16px; cursor: pointer; list-style: none; border-radius: var(--radius-sm);
+}
+.config-group__summary::-webkit-details-marker { display: none; }
+.config-group__summary::before {
+  content: ''; width: 7px; height: 7px; margin-right: 12px; flex: none;
+  border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary);
+  transform: rotate(-45deg); transition: transform 120ms ease;
+}
+.config-group[open] > .config-group__summary::before { transform: rotate(45deg); }
+.config-group__summary:hover { background: var(--surface-soft); }
+.config-group__summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.config-group__summary .config-group__legend { flex: 1; padding: 0; font-size: 11px; }
+.config-group__meta { color: var(--text-muted); font-size: 11px; }
+.config-group__error { color: var(--critical); font-weight: 650; }
+.config-group[open] > .config-group__summary { border-bottom: 1px solid #e4e9eb; border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
+.config-group__fields {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 20px 28px;
+  margin: 0; padding: 18px 16px 16px; border: 0; min-width: 0;
+}
+
+/* --- Proximity: a field's label, input and hint form one unit; units are spaced apart --- */
+.config-field { gap: 6px; margin-bottom: 0; }
+.config-field__hint { margin-top: -2px; }
+
+/* Toolbar: filters together on the left, refresh/export together on the right. */
+.toolbar .toolbar-end { margin-left: auto; }
+.filter-bar .toolbar-end + .neo-button { margin-left: -4px; }
+
+/* Result count and status chips belong to the table: they sit right above it. */
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: -8px; min-height: 22px; }
+.list-head .status-summary { margin: 0; }
+.list-head .toolbar-meta { margin-left: auto; }
+
+/* Pager: page info on the left, the four navigation buttons as one cluster on the right. */
+.pager { justify-content: flex-start; }
+.pager > .pager__info { order: -1; margin-right: auto; }
+
+/* --- Fitts's law: bigger, nearer targets for frequent actions --- */
+.nav-link { min-height: 42px; }
+.neo-button--sm, .row-actions .neo-button--sm { min-height: 32px; padding: 0 12px; }
+.row-actions { gap: 8px; }
+.pager .neo-button { min-height: 36px; min-width: 64px; }
+.toolbar[role='tablist'] .neo-button { min-height: 38px; }
+.neo-table tbody tr.clickable { cursor: pointer; }
+.neo-table tbody tr.clickable:hover, table.data tbody tr.clickable:hover { background: #f4f7f8; }
+.alert-banner .neo-button--sm { min-width: 76px; }
+@media (max-width: 700px) {
+  .topbar-account { padding-left: 12px; }
+  .topbar-user__role, .topbar-user__name { display: none; }
+  .neo-button, .neo-input { min-height: 44px; }
+}

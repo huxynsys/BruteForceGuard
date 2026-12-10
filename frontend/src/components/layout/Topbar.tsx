@@ -1,5 +1,5 @@
 import { useLocation, useNavigate } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+import { LogOut, UserRound } from 'lucide-react'
 import { logout } from '../../api/auth'
 import { clearSession, getSession } from '../../lib/session'
 import { pageTitleFor } from '../../lib/pageTitles'
@@ -42,22 +42,35 @@ export default function Topbar() {
       </div>
 
       <div className="topbar-status">
-        <LiveStatusIndicator />
-        <div
-          className={`health ${healthy ? 'ok' : 'down'}`}
-          role="status"
-          aria-live="polite"
-        >
-          <span className="dot" aria-hidden="true" />
-          {healthy ? 'SYSTEM HEALTHY' : 'DISCONNECTED'}
-          {lastUpdated && (
-            <span className="updated">Last updated: {formatTime(lastUpdated)}</span>
-          )}
+        {/* Status on the left, account on the right, with a divider between:
+            two different jobs, so they are visibly grouped apart (Proximity). */}
+        <div className="topbar-group">
+          <LiveStatusIndicator />
+          <div
+            className={`health ${healthy ? 'ok' : 'down'}`}
+            role="status"
+            aria-live="polite"
+          >
+            <span className="dot" aria-hidden="true" />
+            {healthy ? 'SYSTEM HEALTHY' : 'DISCONNECTED'}
+            {lastUpdated && (
+              <span className="updated">Last updated: {formatTime(lastUpdated)}</span>
+            )}
+          </div>
         </div>
         {user && (
-          <button className="neo-button" onClick={signOut} aria-label={`Sign out ${user.username}`}>
-            <LogOut size={14} aria-hidden="true" /> {user.username}
-          </button>
+          <div className="topbar-group topbar-account">
+            {/* The familiar account pattern (Jakob's law): who you are, shown as
+                information, and a separate, clearly labelled Sign out. */}
+            <span className="topbar-user" title={`Signed in as ${user.username} (${user.role})`}>
+              <UserRound size={15} aria-hidden="true" />
+              <span className="topbar-user__name">{user.username}</span>
+              <span className="topbar-user__role">{user.role}</span>
+            </span>
+            <button className="neo-button" onClick={signOut} aria-label="Sign out">
+              <LogOut size={14} aria-hidden="true" /> Sign out
+            </button>
+          </div>
         )}
       </div>
     </header>
