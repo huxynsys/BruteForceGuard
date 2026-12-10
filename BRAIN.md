@@ -246,7 +246,7 @@ BruteForceGuard/
 ├── .env                         real secrets (gitignored)
 ├── docker-compose.yml           DEV: postgres:17 (5432) + backend (8000)
 ├── docker-compose.prod.yml      PROD: postgres (no ports) + backend (expose)
-│                                + proxy (8080:80); POSTGRES_PASSWORD required
+│                                + proxy (127.0.0.1:8080:80, HTTP_BIND); POSTGRES_PASSWORD required
 │
 ├── backend/
 │   ├── Dockerfile               python:3.12-slim, UID 10001, healthcheck,
