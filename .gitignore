@@ -42,3 +42,4 @@ backend/*.txt
 
 # database backups
 backups/
+archive/

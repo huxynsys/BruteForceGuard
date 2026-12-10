@@ -69,6 +69,11 @@ class AuditAction(str, Enum):
     # the profile was reset, never the profile contents themselves.
     SETTINGS_CHANGE = "settings.change"
 
+    # Scheduled data retention (``app.services.retention_service``): old events
+    # and closed alerts are archived to CSV and removed.  The detail carries the
+    # counts and archive file names only, never row contents.
+    RETENTION_PURGE = "retention.purge"
+
 
 class AuditResult(str, Enum):
     """Outcome recorded for an audit entry."""

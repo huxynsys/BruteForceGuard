@@ -30,6 +30,17 @@ Development setup, tests and configuration are described further down.
   first, or the audit log, login limits and IP blocking will see the CDN.
 - Alerts can also go to email: set `SMTP_HOST`, `ALERT_EMAIL_FROM` and `ALERT_EMAIL_TO` in `.env` (see
   `.env.example`). It sends the same new alerts as the webhook, never delays ingestion, and never logs the password.
+- **Data retention.** With `RETENTION_DAYS=7` (the `.env.example` default; `0` turns it off), every hour the backend
+  writes events older than 7 days, and alerts closed for 7 days with their history, to CSV files in `ARCHIVE_DIR`
+  (`auth_events-<time>.csv`, `alerts-<time>.csv`, `alert_status_history-<time>.csv`), then deletes them from the database.
+  Open alerts, attack sessions and the audit log are never removed. Rows are deleted only after the CSV is written and
+  flushed; if the folder is not writable nothing is deleted and the failure is logged and audited (`retention.purge`).
+  `ARCHIVE_DIR` is a folder on the machine running Docker (point it at your Downloads folder on a laptop; on a remote
+  server the files stay on that server). The container user (UID 10001) needs write access:
+  `mkdir -p ~/Downloads/BruteForceGuard-archive && setfacl -m u:10001:rwx -d -m u:10001:rwx ~/Downloads/BruteForceGuard-archive`.
+  Deleted data can only be recovered from these CSVs, so keep them.
+- Event ingest is limited per client address at the proxy: 10 requests in flight and 20 per second (burst 100); more
+  gets HTTP 429. Collectors should retry on 429.
 - Container logs rotate (3 x 10 MB per service). For central log storage, change the `x-logging` driver in
   `docker-compose.prod.yml` or run a log collector against the containers.
 - Back up the database: `scripts/backup_db.sh` writes a compressed dump to `backups/` and removes dumps older

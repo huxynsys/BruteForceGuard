@@ -188,3 +188,22 @@ def test_proxy_image_builds_the_frontend_and_configures_nginx():
     assert "npm run build" in dockerfile
     assert "nginx/nginx.conf" in dockerfile
     assert "VITE_API_BASE_URL" in dockerfile
+
+# ---------------------------------------------------------------------------
+# Ingest rate limit and retention archive
+# ---------------------------------------------------------------------------
+def test_event_ingest_is_rate_limited_at_the_proxy(nginx_conf):
+    assert "limit_req_zone $binary_remote_addr zone=bfg_ingest" in nginx_conf
+    block = nginx_conf.split("location ~ ^/api/v1/events/?$", 1)[1].split("}", 1)[0]
+    assert "limit_req zone=bfg_ingest" in block
+    assert "limit_req_status 429" in block
+    assert "limit_conn bfg_ingest_conn" in block
+    assert "limit_conn_status 429" in block
+    assert "proxy_pass http://bfg_api" in block
+    # It must come before the generic /api/ block, which has no limit.
+    assert nginx_conf.index("location ~ ^/api/v1/events/?$") < nginx_conf.index("location /api/ {")
+
+
+def test_backend_mounts_the_retention_archive(prod_compose):
+    volumes = prod_compose["services"]["backend"]["volumes"]
+    assert "${ARCHIVE_DIR:-./archive}:/archive" in volumes

@@ -74,6 +74,11 @@ services:
     # network.  The image defines the /health liveness probe used below.
     expose:
       - "8000"
+    # Retention archive: CSV files of purged events and closed alerts are written to
+    # /archive, which is ARCHIVE_DIR on the host (default ./archive). The folder must
+    # be writable by UID 10001 (see README, "Data retention").
+    volumes:
+      - ${ARCHIVE_DIR:-./archive}:/archive
 
   proxy:
     logging: *default-logging

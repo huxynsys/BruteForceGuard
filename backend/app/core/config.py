@@ -107,6 +107,22 @@ class Settings(BaseSettings):
     alert_email_from: str = ""
     alert_email_to: str = ""
     alert_email_min_severity: str = "critical"
+    # PostgreSQL connection pool (ignored for SQLite).  Total connections =
+    # DB_POOL_SIZE + DB_MAX_OVERFLOW and must stay below the server's
+    # max_connections (100 by default).
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
+    db_pool_timeout_seconds: float = 10.0
+    # Data retention.  RETENTION_DAYS=0 turns it off.  Otherwise, every
+    # RETENTION_INTERVAL_MINUTES the backend writes events older than that many
+    # days (and alerts closed for that long, with their history) to CSV files in
+    # RETENTION_ARCHIVE_DIR, then deletes them from the database.  Open alerts and
+    # the audit log are never removed.  In Docker the archive dir is /archive,
+    # mounted from ARCHIVE_DIR on the host.
+    retention_days: int = 0
+    retention_archive_dir: str = "/archive"
+    retention_interval_minutes: int = 60
+    retention_batch_size: int = 5000
     # Prometheus endpoint (GET /metrics).  Empty = open to whoever can reach the
     # backend; the Nginx proxy never forwards it, so it is internal-only.  Set a
     # token to require "Authorization: Bearer <token>" from the scraper.
@@ -160,6 +176,27 @@ class Settings(BaseSettings):
         value = value.strip()
         if value and not value.lower().startswith(("http://", "https://")):
             raise ValueError("ALERT_WEBHOOK_URL must start with http:// or https://")
+        return value
+
+    @field_validator("retention_days")
+    @classmethod
+    def _validate_retention_days(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("RETENTION_DAYS must be 0 (off) or a positive number of days")
+        return value
+
+    @field_validator("retention_interval_minutes")
+    @classmethod
+    def _validate_retention_interval(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("RETENTION_INTERVAL_MINUTES must be at least 1")
+        return value
+
+    @field_validator("retention_batch_size")
+    @classmethod
+    def _validate_retention_batch(cls, value: int) -> int:
+        if not 100 <= value <= 50_000:
+            raise ValueError("RETENTION_BATCH_SIZE must be between 100 and 50000")
         return value
 
     @field_validator("alert_email_min_severity")

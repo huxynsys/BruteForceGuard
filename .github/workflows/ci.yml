@@ -70,3 +70,17 @@ jobs:
       # Frontend: fail on high or critical advisories.
       - run: npm audit --audit-level=high
         working-directory: frontend
+  stack:
+    name: Production stack on PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Builds docker-compose.prod.yml with throwaway secrets, applies the Alembic
+      # migrations on real PostgreSQL, runs scripts/smoke_stack.py through Nginx,
+      # checks the ingest rate limit and the retention archive. The unit tests use
+      # SQLite and cannot see PostgreSQL-only failures.
+      - run: scripts/ci_stack_test.sh

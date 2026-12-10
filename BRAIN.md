@@ -8,7 +8,7 @@
 > conventions, UPDATE THIS FILE.
 >
 > Last verified: **2026-12-10**. `main` == `origin/main` at `05bc5f9` plus
-> the uncommitted mandatory-ingest-token change. Backend **654 tests pass**,
+> the uncommitted mandatory-ingest-token change. Backend **671 tests pass**,
 > frontend **220 tests pass**.
 
 ---
@@ -97,7 +97,7 @@ Pages learn *what changed* from the cursor-based live feed
 ## 2. Golden rules for AI work on this repo
 
 1. **Run tests after any change.** Backend:
-   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (654 passed,
+   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (671 passed,
    ~136 s). Frontend: `cd frontend && npm run test -- --run` (220 passed;
    `npx vitest run --pool=threads` if the default pool times out). Both
    must stay green. **CI runs both suites (`.github/workflows/ci.yml`); the test suites are the gate.**
@@ -190,7 +190,7 @@ own `requirements.txt`).
 # ---------- Backend ----------
 # NOTE: the venv is at the REPO ROOT (.venv), run from backend/ with ..\ prefix
 cd backend
-..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 654 passed ~136s
+..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 671 passed ~136s
 ..\.venv\Scripts\python.exe -m pytest tests/test_system_config_api.py -q
 ..\.venv\Scripts\python.exe -m pytest -q -k "detector"      # filter by name
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
@@ -1520,7 +1520,7 @@ frontend/src/
   working tree carries the (uncommitted) runtime-configuration editor, live
   change-feed feature and System Status page.
 - **Tests:**
-  - Backend: **654 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
+  - Backend: **671 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
     11 live-feed contract tests, live-index migration tests and 11 System
     Status (`/health/status`) contract/counter tests.
   - Frontend: **220 tests pass** (`npm run test -- --run --pool=threads`;
@@ -1539,6 +1539,9 @@ frontend/src/
   7. Webhook and SMTP email notification for new alerts exist (`notification_service.py`, off by default, tests in `test_alert_webhook.py` / `test_alert_email.py`).
   8. Internal Prometheus `/metrics` exists (Nginx returns 404 for it).
   9. `INGEST_API_TOKENS` is mandatory when `APP_ENV=production` (startup refuses without it).
+  10. Retention (`app/services/retention_service.py`, `RETENTION_*`/`ARCHIVE_DIR`): archives old events and long-closed alerts to CSV then deletes; scheduled by `retention_loop` in the `main.py` lifespan; audited as `retention.purge`; tests in `test_retention.py`.
+  11. Ingest is rate limited in `nginx.conf` (`bfg_ingest`, `bfg_ingest_conn`); PostgreSQL pool is sized by `DB_POOL_SIZE`/`DB_MAX_OVERFLOW`/`DB_POOL_TIMEOUT_SECONDS` (the default pool of 15 was exhausted by 40 concurrent ingests, found by `scripts/ci_stack_test.sh`).
+  12. CI job `stack` runs `scripts/ci_stack_test.sh` (real PostgreSQL + Nginx + smoke + rate limit + retention). Run locally after `docker compose -f docker-compose.prod.yml down` (fixed container names).
 
 ## 25. Recipes for common tasks
 

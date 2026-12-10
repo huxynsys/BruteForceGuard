@@ -83,7 +83,24 @@ async def lifespan(app: FastAPI):
                 load_config_into_tuning(session)
     except Exception:  # pragma: no cover - never block startup on bootstrap
         logger.exception("bootstrap administrator setup failed")
-    yield
+
+    retention_task = None
+    if settings.retention_days > 0:
+        import asyncio
+
+        from app.services.retention_service import retention_loop
+
+        logger.info(
+            "data retention on: archiving to %s after %d days",
+            settings.retention_archive_dir,
+            settings.retention_days,
+        )
+        retention_task = asyncio.create_task(retention_loop())
+    try:
+        yield
+    finally:
+        if retention_task is not None:
+            retention_task.cancel()
 
 
 app = FastAPI(
