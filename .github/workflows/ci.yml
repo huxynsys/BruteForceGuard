@@ -44,7 +44,7 @@ jobs:
         working-directory: frontend
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -64,7 +64,7 @@ jobs:
           python-version: "3.12"
       # Backend: known vulnerabilities in the pinned requirements.
       - run: pip install pip-audit && pip-audit -r backend/requirements.txt --no-deps --disable-pip
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       # Frontend: fail on high or critical advisories.
