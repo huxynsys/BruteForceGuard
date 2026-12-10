@@ -19,8 +19,18 @@
 # Schema management stays with Alembic: the backend image runs
 # `alembic upgrade head` (or the documented stamp) before starting the API.
 
+# Rotate container logs so they cannot fill the disk (3 files x 10 MB per service).
+# To ship logs to a central system, change the driver here (e.g. syslog, fluentd,
+# gelf) or run a collector that reads the container logs.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
+    logging: *default-logging
     image: postgres:17
     container_name: bruteforceguard-postgres
     restart: unless-stopped
@@ -41,6 +51,7 @@ services:
       retries: 10
 
   backend:
+    logging: *default-logging
     build:
       context: ./backend
 
@@ -65,6 +76,7 @@ services:
       - "8000"
 
   proxy:
+    logging: *default-logging
     build:
       context: .
       dockerfile: nginx/Dockerfile

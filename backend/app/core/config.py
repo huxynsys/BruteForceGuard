@@ -95,6 +95,18 @@ class Settings(BaseSettings):
     alert_webhook_url: str = ""
     alert_webhook_min_severity: str = "critical"
     alert_webhook_timeout_seconds: float = 3.0
+    # Email (SMTP) notification for the same new alerts.  Off unless SMTP_HOST,
+    # ALERT_EMAIL_FROM and ALERT_EMAIL_TO are all set.  The password is a secret
+    # and is never logged.  STARTTLS is on by default.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_starttls: bool = True
+    smtp_timeout_seconds: float = 5.0
+    alert_email_from: str = ""
+    alert_email_to: str = ""
+    alert_email_min_severity: str = "critical"
     # Prometheus endpoint (GET /metrics).  Empty = open to whoever can reach the
     # backend; the Nginx proxy never forwards it, so it is internal-only.  Set a
     # token to require "Authorization: Bearer <token>" from the scraper.
@@ -149,6 +161,18 @@ class Settings(BaseSettings):
         if value and not value.lower().startswith(("http://", "https://")):
             raise ValueError("ALERT_WEBHOOK_URL must start with http:// or https://")
         return value
+
+    @field_validator("alert_email_min_severity")
+    @classmethod
+    def _validate_email_severity(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value not in ("low", "medium", "high", "critical"):
+            raise ValueError("ALERT_EMAIL_MIN_SEVERITY must be low, medium, high or critical")
+        return value
+
+    @property
+    def alert_email_recipients(self) -> list[str]:
+        return [a.strip() for a in self.alert_email_to.split(",") if a.strip()]
 
     @field_validator("alert_webhook_min_severity")
     @classmethod

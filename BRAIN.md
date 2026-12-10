@@ -8,7 +8,7 @@
 > conventions, UPDATE THIS FILE.
 >
 > Last verified: **2026-12-10**. `main` == `origin/main` at `05bc5f9` plus
-> the uncommitted mandatory-ingest-token change. Backend **645 tests pass**,
+> the uncommitted mandatory-ingest-token change. Backend **654 tests pass**,
 > frontend **220 tests pass**.
 
 ---
@@ -97,7 +97,7 @@ Pages learn *what changed* from the cursor-based live feed
 ## 2. Golden rules for AI work on this repo
 
 1. **Run tests after any change.** Backend:
-   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (645 passed,
+   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (654 passed,
    ~136 s). Frontend: `cd frontend && npm run test -- --run` (220 passed;
    `npx vitest run --pool=threads` if the default pool times out). Both
    must stay green. **CI runs both suites (`.github/workflows/ci.yml`); the test suites are the gate.**
@@ -190,7 +190,7 @@ own `requirements.txt`).
 # ---------- Backend ----------
 # NOTE: the venv is at the REPO ROOT (.venv), run from backend/ with ..\ prefix
 cd backend
-..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 645 passed ~136s
+..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 654 passed ~136s
 ..\.venv\Scripts\python.exe -m pytest tests/test_system_config_api.py -q
 ..\.venv\Scripts\python.exe -m pytest -q -k "detector"      # filter by name
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
@@ -1520,7 +1520,7 @@ frontend/src/
   working tree carries the (uncommitted) runtime-configuration editor, live
   change-feed feature and System Status page.
 - **Tests:**
-  - Backend: **645 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
+  - Backend: **654 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
     11 live-feed contract tests, live-index migration tests and 11 System
     Status (`/health/status`) contract/counter tests.
   - Frontend: **220 tests pass** (`npm run test -- --run --pool=threads`;
@@ -1534,9 +1534,9 @@ frontend/src/
   2. PostgreSQL backups are scripted (`scripts/backup_db.sh`, `scripts/restore_db.sh`, tested against the prod stack); scheduling (cron) is left to the operator.
   3. TLS termination expected at an external load balancer, not handled by Nginx within the repo.
   4. (Done) Dependabot (`.github/dependabot.yml`) plus a CI `audit` job (`pip-audit`, `npm audit --audit-level=high`). Both were clean on 2026-12-10 after `npm audit fix`.
-  5. No centralized log aggregation configured.
+  5. Container logs rotate (json-file, 3 x 10 MB); no central aggregation server is configured (operator choice).
   6. Horizontal scaling (backend replicas) is not implemented (login rate limit at the proxy is: 30/min per IP).
-  7. Webhook notification for new critical alerts exists; no email integration.
+  7. Webhook and SMTP email notification for new alerts exist (`notification_service.py`, off by default, tests in `test_alert_webhook.py` / `test_alert_email.py`).
   8. Internal Prometheus `/metrics` exists (Nginx returns 404 for it).
   9. `INGEST_API_TOKENS` is mandatory when `APP_ENV=production` (startup refuses without it).
 

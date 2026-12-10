@@ -28,6 +28,10 @@ Development setup, tests and configuration are described further down.
   viewers an `analyst` account (`POST /api/v1/users/`) and reset the demo with `docker compose -f docker-compose.prod.yml down -v`.
 - Put TLS in front (load balancer or CDN). Behind a CDN, restore the real client address in Nginx
   first, or the audit log, login limits and IP blocking will see the CDN.
+- Alerts can also go to email: set `SMTP_HOST`, `ALERT_EMAIL_FROM` and `ALERT_EMAIL_TO` in `.env` (see
+  `.env.example`). It sends the same new alerts as the webhook, never delays ingestion, and never logs the password.
+- Container logs rotate (3 x 10 MB per service). For central log storage, change the `x-logging` driver in
+  `docker-compose.prod.yml` or run a log collector against the containers.
 - Back up the database: `scripts/backup_db.sh` writes a compressed dump to `backups/` and removes dumps older
   than 14 days. Run it daily with cron: `30 2 * * * cd /path/to/BruteForceGuard-main && scripts/backup_db.sh >> backups/backup.log 2>&1`.
   Restore with `scripts/restore_db.sh backups/<file>.dump` (stop the backend first; it overwrites current data).
