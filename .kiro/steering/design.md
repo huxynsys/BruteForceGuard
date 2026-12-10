@@ -33,3 +33,13 @@ and overridden. The SECOND (near line 1044) is the live theme. Edit that one onl
 - Visible focus ring on every interactive element, keyboard reachable.
 - Icon-only buttons get an `aria-label`. Inputs get a `<label>`.
 - Charts animate on load: wait about 2 seconds before screenshots or demos.
+
+## Page layout and controls (added with the UI polish)
+- `Layout.tsx` wraps every page in `.page-content`: one padded column with an 18px gap.
+  Pages return sibling blocks (toolbar, summary, card); do NOT add page padding or
+  bottom margins to them. The older rule `.main > *:not(.topbar)` once padded every
+  sibling separately, which stretched cards to the screen edge.
+- The last section of `index.css` ("UI polish") owns the form controls: inputs and
+  selects use a `#7b8791` 1px border (3:1), buttons are flat and bordered, the selected
+  tab is solid dark. Put control changes there, not in the older `neo-` rules above it.
+- Severity colours come from the `--severity-*` tokens everywhere, including charts.

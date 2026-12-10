@@ -13,11 +13,13 @@ import {
   type TopItem,
 } from '../types'
 
+// Same severity palette as the rest of the app (index.css tokens), so a colour means
+// the same severity on every page.
 const SEVERITY_COLORS: Record<Severity, string> = {
-  critical: '#fb7185',
-  high: '#fbbf24',
-  medium: '#60a5fa',
-  low: '#64748b',
+  critical: '#c83232',
+  high: '#e07d32',
+  medium: '#d79b21',
+  low: '#62a5a0',
 }
 
 const DETECTION_COLOR = '#60a5fa'

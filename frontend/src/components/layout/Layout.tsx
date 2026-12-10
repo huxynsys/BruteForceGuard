@@ -88,7 +88,11 @@ export default function Layout() {
 
       <main className="main">
         <Topbar />
-        <Outlet />
+        {/* One padded column for every page: children stack with a fixed gap
+            instead of each getting its own page padding. */}
+        <div className="page-content">
+          <Outlet />
+        </div>
       </main>
 
       <nav className="mobile-nav" aria-label="Mobile navigation">

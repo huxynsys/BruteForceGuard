@@ -2008,3 +2008,108 @@ table.data tbody tr:hover { background: #fafcfc; }
 .login-card .neo-button { margin-top: 12px; justify-content: center; }
 .login-card .neo-input { border: 1px solid #7b8791; box-shadow: none; background: #fff; }
 .login-card .neo-input:focus-visible { border-color: var(--accent); }
+
+/* =================== UI polish: page column and form controls =================== */
+/* Same light theme and colours as above; this layer fixes layout and control chrome.
+   It comes last on purpose so it wins over the older neumorphic primitives. */
+
+/* One padded column per page. Pages return several sibling blocks (toolbar, summary,
+   card); the wrapper spaces them evenly and keeps cards inside the page margins.
+   Responsive padding rules above target `.main > *`, so they still apply to this. */
+.main > .page-content {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 24px 34px 44px;
+}
+/* Pages that already add their own shell padding must not be padded twice. */
+.page-content > .page-shell { padding: 0; }
+.page-content > .neo-card,
+.page-content > .state { margin: 0; }
+.page-content .status-summary,
+.page-content .alert-banner { margin-bottom: 0; }
+.page-content .pager { margin-top: 0; }
+.page-content > .toolbar { margin: 0; }
+
+/* Inputs and selects: visible 1px border (3:1 against white), consistent height. */
+.neo-input {
+  background: #fff;
+  border: 1px solid #7b8791;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  height: 36px;
+  padding: 0 12px;
+  font-size: 13px;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+textarea.neo-input { height: auto; padding: 8px 12px; }
+.neo-input:hover { border-color: #4f5b64; }
+.neo-input:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(204, 61, 49, 0.22);
+}
+.neo-input:disabled { background: var(--surface-soft); color: var(--text-muted); cursor: not-allowed; }
+select.neo-input { padding-right: 30px; }
+
+/* Buttons: flat, bordered, same height as inputs. */
+.neo-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #fff;
+  border: 1px solid #aab4ba;
+  box-shadow: none;
+  border-radius: var(--radius-sm);
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+  transform: none;
+  transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+}
+.neo-button:hover:not(:disabled) { background: var(--surface-soft); border-color: #7b8791; color: var(--text-primary); }
+.neo-button:active:not(:disabled) { background: #eef1f2; box-shadow: none; transform: none; }
+.neo-button:disabled { background: var(--surface-soft); border-color: #dfe5e7; color: var(--text-muted); opacity: .75; }
+.neo-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.neo-button--sm,
+.row-actions .neo-button--sm { min-height: 28px; padding: 0 10px; font-size: 11px; border-radius: var(--radius-sm); }
+.neo-button--danger { color: var(--critical); border-color: #e2aaa5; }
+.neo-button--danger:hover:not(:disabled) { background: #fff5f4; border-color: var(--critical); color: var(--critical); }
+
+/* Segmented filter tabs (Attack Sessions): the selected tab is unmistakable. */
+.toolbar[role='tablist'] { gap: 0; align-items: center; }
+.toolbar[role='tablist'] .neo-button { border-radius: 0; margin-left: -1px; min-width: 84px; }
+.toolbar[role='tablist'] .neo-button:first-of-type { border-radius: var(--radius-sm) 0 0 var(--radius-sm); margin-left: 0; }
+.toolbar[role='tablist'] .neo-button:last-of-type { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.toolbar[role='tablist'] .neo-button[aria-selected='true'] {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: #fff;
+  position: relative;
+}
+.toolbar[role='tablist'] .toolbar-meta { margin-left: 16px; }
+
+/* Toolbar: controls on one row, result count pushed right and aligned to them. */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.toolbar-meta { margin-left: auto; color: var(--text-muted); font-size: 11px; white-space: nowrap; }
+
+/* Tables inside cards: a little more air, readable row hover that matches the theme. */
+.neo-card .table-wrap { margin: 0; }
+.neo-table tbody tr:hover { background: #f8fafb; }
+.neo-table td, .neo-table th { vertical-align: middle; }
+
+/* Pager buttons are compact so the page info stays next to them. */
+.pager .neo-button { min-height: 32px; padding: 0 12px; }
+
+/* Settings and forms: labelled fields keep their spacing when borders are visible. */
+.page-content .neo-card > form .neo-input { width: 100%; }
+
+/* Small summary boxes (IP Management) get the same border as cards. */
+.mini-stat { border: 1px solid #e4e9eb; box-shadow: none; }
+/* Section heading inside a page column: no extra margin, the column gap spaces it. */
+.page-content > .page-title { margin: 0; }
+/* Analytics side-by-side panels should not stretch to the tallest neighbour's empty space. */
+.page-content .analytics-grid { align-items: start; }
