@@ -32,6 +32,7 @@ def _prod(**overrides) -> Settings:
     overrides.setdefault("database_url", PROD_DB)
     overrides.setdefault("app_env", "production")
     overrides.setdefault("cors_allowed_origins", "https://bfg.example.com")
+    overrides.setdefault("ingest_api_tokens", "collector-secret")
     return Settings(**overrides)
 
 
@@ -112,7 +113,7 @@ def test_empty_database_url_is_rejected():
 
 def test_production_requires_explicit_cors_origins():
     with pytest.raises(ValidationError) as excinfo:
-        Settings(app_env="production", database_url=PROD_DB)
+        Settings(app_env="production", database_url=PROD_DB, ingest_api_tokens="collector-secret")
 
     assert "CORS_ALLOWED_ORIGINS" in str(excinfo.value)
 
@@ -158,3 +159,8 @@ def test_cors_origins_property_guards_production_even_bypassing_validation():
 
     with pytest.raises(ConfigurationError):
         _ = unvalidated.cors_origins
+
+
+def test_production_requires_an_ingest_token():
+    with pytest.raises(ValidationError, match="INGEST_API_TOKENS"):
+        _prod(ingest_api_tokens="")

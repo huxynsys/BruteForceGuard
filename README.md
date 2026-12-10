@@ -21,12 +21,17 @@ Development setup, tests and configuration are described further down.
 - Set strong values in `.env`: `POSTGRES_PASSWORD` (and the same one inside `DATABASE_URL`) and
   `AUTH_BOOTSTRAP_ADMIN_PASSWORD`. With `APP_ENV=production` the app refuses to start if either
   still contains the `change-this` placeholder.
-- Set `INGEST_API_TOKENS` to a long random value, and give the same value to collectors as
-  `BFG_INGEST_TOKEN`. Without it, anyone who can reach the URL can inject fake events (the backend logs a warning).
+- Set `INGEST_API_TOKENS` to a long random value, and give the same value to collectors and
+  `scripts/seed_demo.py` as `BFG_INGEST_TOKEN`. With `APP_ENV=production` the app refuses to start
+  without it, because otherwise anyone who can reach the URL can inject fake events.
 - For a public demo, treat the admin login as throwaway: an admin can block IPs and read the audit log. Give
   viewers an `analyst` account (`POST /api/v1/users/`) and reset the demo with `docker compose -f docker-compose.prod.yml down -v`.
 - Put TLS in front (load balancer or CDN). Behind a CDN, restore the real client address in Nginx
   first, or the audit log, login limits and IP blocking will see the CDN.
+- Back up the database: `scripts/backup_db.sh` writes a compressed dump to `backups/` and removes dumps older
+  than 14 days. Run it daily with cron: `30 2 * * * cd /path/to/BruteForceGuard-main && scripts/backup_db.sh >> backups/backup.log 2>&1`.
+  Restore with `scripts/restore_db.sh backups/<file>.dump` (stop the backend first; it overwrites current data).
+  Copy dumps off the host, since a backup on the same disk does not survive a disk failure.
 - After redeploying only the backend, restart the proxy: `docker compose -f docker-compose.prod.yml restart proxy`.
 - Check the live stack: `python scripts/smoke_stack.py --base-url <url> --password <admin password> --ingest-token <token>`.
 
@@ -37,7 +42,7 @@ About five minutes. Start with the stack running and an empty dashboard.
 1. **Sign in** at http://localhost:8080 as `admin` with your bootstrap password.
 2. **Replay an attack** in a terminal. It sends 3 attackers (password spraying, brute force, account takeover) with a short pause between events:
    ```bash
-   python scripts/seed_demo.py --base-url http://localhost:8080   # add --token <ingest token> if you set one
+   python scripts/seed_demo.py --base-url http://localhost:8080   # add --token <ingest token> (required in production mode)
    ```
 3. **Watch the Dashboard.** New alerts appear within about 5 seconds, no reload.
 4. **Open the critical alert** (`failed_then_success`, from 203.0.113.30). Click its row for the quick panel (explanation, evidence, related events, IP reputation), then **View details** for the full page: risk score and factors, MITRE ATT&CK technique, and the linked attack session.
@@ -242,7 +247,7 @@ docker compose up -d --build
 ### Production (Docker Compose)
 
 ```bash
-cp .env.example .env        # APP_ENV=production, real secrets, CORS origins
+cp .env.example .env        # APP_ENV=production, real secrets, INGEST_API_TOKENS, CORS origins
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
@@ -338,7 +343,7 @@ npm run build
 Documented in Phase 9; tracked as Phase 10 candidates:
 
 - No CI pipeline yet (tests are run manually — commands above)
-- No automated backup scheduling (procedures are documented & validated)
+- Backups are scripted (`scripts/backup_db.sh`, `scripts/restore_db.sh`) but scheduling is yours: add the cron line below
 - No TLS termination in-repo (terminate at a load balancer / CDN)
 - No dependency vulnerability scanning wired into a pipeline
 - No centralized log aggregation (stdout/stderr only)

@@ -53,11 +53,6 @@ async def lifespan(app: FastAPI):
         )
         Base.metadata.create_all(bind=engine)
 
-    if settings.is_production and not settings.ingest_api_token_list:
-        logger.warning(
-            "INGEST_API_TOKENS is empty: anyone who can reach this server can POST "
-            "fake authentication events. Set it before exposing the host."
-        )
     # First-run administrator: created only when AUTH_BOOTSTRAP_ADMIN_PASSWORD
     # is set and the account does not exist yet.  Skipped silently when the
     # users table has not been migrated yet (Alembic remains authoritative).

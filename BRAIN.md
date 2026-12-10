@@ -7,10 +7,9 @@
 > the source first. When you change architecture, commands, contracts or
 > conventions, UPDATE THIS FILE.
 >
-> Last verified: **2026-10-14**. `main` == `origin/main` at `9584f34`; the
-> working tree carries the (uncommitted) runtime-configuration editor and
-> live change-feed feature. Backend **553 tests pass**, frontend **186
-> tests pass**.
+> Last verified: **2026-12-10**. `main` == `origin/main` at `05bc5f9` plus
+> the uncommitted mandatory-ingest-token change. Backend **645 tests pass**,
+> frontend **220 tests pass**.
 
 ---
 
@@ -98,10 +97,10 @@ Pages learn *what changed* from the cursor-based live feed
 ## 2. Golden rules for AI work on this repo
 
 1. **Run tests after any change.** Backend:
-   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (553 passed,
-   ~127 s). Frontend: `cd frontend && npm run test -- --run` (186 passed;
+   `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (645 passed,
+   ~136 s). Frontend: `cd frontend && npm run test -- --run` (220 passed;
    `npx vitest run --pool=threads` if the default pool times out). Both
-   must stay green. **There is no CI — the test suites ARE the gate.**
+   must stay green. **CI runs both suites (`.github/workflows/ci.yml`); the test suites are the gate.**
 2. **Backend tests run against in-memory SQLite**, never PostgreSQL.
    `backend/tests/conftest.py` registers compile shims:
    `@compiles(INET, "sqlite") → "VARCHAR(50)"` and
@@ -113,7 +112,7 @@ Pages learn *what changed* from the cursor-based live feed
    `CREATE_ALL_ON_STARTUP` (dev/legacy; rejected in production by config
    validation; `main.py` warns when used). New tables/columns → new
    migration `backend/alembic/versions/000N_snake_case.py` with
-   `revision`/`down_revision` chained (current head: `0008_system_config`).
+   `revision`/`down_revision` chained (current head: `0010_blacklist_list_type`).
 4. **Explicit sync pairs (documented in code — keep them in sync):**
    - Alert lifecycle state machine: `backend/app/services/alert_lifecycle.py`
      ↔ `frontend/src/lib/alerts.ts` (both say "keep both in sync").
@@ -191,7 +190,7 @@ own `requirements.txt`).
 # ---------- Backend ----------
 # NOTE: the venv is at the REPO ROOT (.venv), run from backend/ with ..\ prefix
 cd backend
-..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 553 passed ~127s
+..\.venv\Scripts\python.exe -m pytest -q                    # full suite: 645 passed ~136s
 ..\.venv\Scripts\python.exe -m pytest tests/test_system_config_api.py -q
 ..\.venv\Scripts\python.exe -m pytest -q -k "detector"      # filter by name
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
@@ -202,7 +201,7 @@ cd backend
 # ---------- Frontend ----------
 cd frontend
 npm install
-npm run test -- --run          # vitest run: 212 passed
+npm run test -- --run          # vitest run: 220 passed
 npx vitest run --pool=threads # fallback when the default pool times out
 npm run test:watch             # watch mode
 npm run build                  # tsc -b && vite build
@@ -255,7 +254,7 @@ BruteForceGuard/
 │   ├── requirements.txt         pinned prod deps
 │   ├── requirements-dev.txt     pytest + httpx only
 │   ├── alembic.ini, alembic_baseline.py
-│   ├── alembic/versions/        0001..0009 (see §17)
+│   ├── alembic/versions/        0001..0010 (see §17)
 │   ├── app/
 │   │   ├── main.py              FastAPI app: lifespan (optional create_all,
 │   │   │                        bootstrap admin, load_config_into_tuning),
@@ -281,7 +280,7 @@ BruteForceGuard/
 │   │   │                        collect_changes() cursor-delta query
 │   │   ├── intelligence/        Phase 7 package (see §13)
 │   │   └── utils/ip_utils.py
-│   └── tests/                   42 files, 564 tests (+ performance/, reliability/)
+│   └── tests/                   645 tests (+ performance/, reliability/)
 │
 ├── frontend/                    vite.config.ts (build + vitest config), .env
 │   └── src/                     see §18
@@ -1233,14 +1232,15 @@ Revision chain (filename = revision id, `down_revision` chained):
 0006_security_audit_log           audit table + immutability TRIGGERS
 0007_users_rbac                   users + auth_sessions (+ role CHECK)
 0008_system_config                system_config singleton
-0009_live_change_indexes          live-feed cursor indexes          ← CURRENT HEAD
+0009_live_change_indexes          live-feed cursor indexes
+0010_blacklist_list_type          blacklisted_ips.list_type/added_by/expires_at  ← CURRENT HEAD
 ```
 
 **Adding a schema change:**
 1. Edit/add the model (dual-dialect safe: `INET`/`JSONB` only for PG
    types, or add a conftest shim for any new PG-only type).
 2. From `backend/`: `..\.venv\Scripts\python.exe -m alembic revision -m
-   "0010_description"`; set `revision`/`down_revision`; implement BOTH
+   "0011_description"`; set `revision`/`down_revision`; implement BOTH
    `upgrade()` and `downgrade()`.
 3. Conventions: module docstring explaining WHY + revision ids;
    `DateTime(timezone=True)` + `server_default=sa.func.now()` for
@@ -1520,24 +1520,25 @@ frontend/src/
   working tree carries the (uncommitted) runtime-configuration editor, live
   change-feed feature and System Status page.
 - **Tests:**
-  - Backend: **564 tests pass** (`backend/pytest` full suite, ~3min), incl.
+  - Backend: **645 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
     11 live-feed contract tests, live-index migration tests and 11 System
     Status (`/health/status`) contract/counter tests.
-  - Frontend: **212 tests pass** (`npm run test -- --run --pool=threads`;
+  - Frontend: **220 tests pass** (`npm run test -- --run --pool=threads`;
     the default pool can time out worker startup on this machine), incl.
     8 Settings/ConfigEditor flow tests, 12 config-helper tests, 13
     `liveConnection` store tests and 7 System Status page tests.
 - **No TODOs/FIXMEs:** The codebase contains no explicit `TODO` or `FIXME` comments, indicating a complete state for the current feature set.
 - **Documentation:** `README.md` and `BRAIN.md` are up-to-date and reflect the current state.
 - **Known Gaps (from Phase 9 docs & my own review):**
-  1. No CI/CD pipeline (GitHub Actions).
-  2. No automated backup scheduling for PostgreSQL.
+  1. (Done) GitHub Actions CI exists.
+  2. PostgreSQL backups are scripted (`scripts/backup_db.sh`, `scripts/restore_db.sh`, tested against the prod stack); scheduling (cron) is left to the operator.
   3. TLS termination expected at an external load balancer, not handled by Nginx within the repo.
   4. No dependency vulnerability scanning integrated (e.g., Snyk, Dependabot).
   5. No centralized log aggregation configured.
-  6. Horizontal scaling (backend replicas) and rate limiting at proxy are not implemented.
-  7. No external alerting integrations (e.g., webhooks, email) for alerts.
-  8. No Prometheus metrics exposed for monitoring.
+  6. Horizontal scaling (backend replicas) is not implemented (login rate limit at the proxy is: 30/min per IP).
+  7. Webhook notification for new critical alerts exists; no email integration.
+  8. Internal Prometheus `/metrics` exists (Nginx returns 404 for it).
+  9. `INGEST_API_TOKENS` is mandatory when `APP_ENV=production` (startup refuses without it).
 
 ## 25. Recipes for common tasks
 

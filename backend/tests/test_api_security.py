@@ -58,6 +58,7 @@ def test_production_allows_only_explicitly_configured_origins():
         app_env="production",
         database_url=PROD_DB,
         cors_allowed_origins="https://soc.example.com",
+        ingest_api_tokens="collector-secret",
     )
 
     assert settings.cors_origins == ["https://soc.example.com"]
@@ -124,6 +125,7 @@ def test_schema_docs_are_disabled_in_production():
         app_env="production",
         database_url=PROD_DB,
         cors_allowed_origins="https://soc.example.com",
+        ingest_api_tokens="collector-secret",
     )
 
     assert settings.docs_enabled is False

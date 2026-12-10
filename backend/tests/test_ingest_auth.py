@@ -72,6 +72,7 @@ def test_static_triage_tokens_do_not_grant_ingest(client, locked):
 PROD = dict(
     app_env="production",
     cors_allowed_origins="https://bfg.example.com",
+    ingest_api_tokens="collector-secret",
     database_url="postgresql+psycopg://bfg_user:S3cr3t-value@postgres:5432/bruteforceguard",
 )
 
@@ -108,20 +109,10 @@ def test_production_placeholder_check_ignores_case():
         Settings(**bad)
 
 
-def test_production_warns_when_ingest_is_open(client, monkeypatch, caplog):
-    import logging
+def test_production_refuses_to_start_without_an_ingest_token():
+    with pytest.raises(ValidationError, match="INGEST_API_TOKENS"):
+        Settings(**{**PROD, "ingest_api_tokens": ""})
 
-    from app.main import app, lifespan
 
-    monkeypatch.setattr(settings, "app_env", "production", raising=False)
-    monkeypatch.setattr(settings, "ingest_api_tokens", "", raising=False)
-
-    import asyncio
-
-    async def run():
-        async with lifespan(app):
-            pass
-
-    with caplog.at_level(logging.WARNING):
-        asyncio.run(run())
-    assert "INGEST_API_TOKENS is empty" in caplog.text
+def test_production_accepts_an_ingest_token():
+    assert Settings(**PROD).ingest_api_token_list == ["collector-secret"]

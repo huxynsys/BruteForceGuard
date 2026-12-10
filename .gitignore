@@ -39,3 +39,6 @@ docker-compose.override.yml
 # Scratch output
 backend/*.txt
 !backend/requirements*.txt
+
+# database backups
+backups/

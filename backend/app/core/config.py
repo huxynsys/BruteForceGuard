@@ -202,6 +202,11 @@ class Settings(BaseSettings):
                 "CREATE_ALL_ON_STARTUP must be disabled when "
                 "APP_ENV=production; use Alembic migrations"
             )
+        if not self.ingest_api_token_list:
+            raise ConfigurationError(
+                "INGEST_API_TOKENS must be set when APP_ENV=production; "
+                "otherwise anyone who can reach the server can inject fake events"
+            )
         for name, value in (
             ("DATABASE_URL", self.database_url),
             ("AUTH_BOOTSTRAP_ADMIN_PASSWORD", self.auth_bootstrap_admin_password),
