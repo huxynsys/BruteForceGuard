@@ -9,7 +9,7 @@
 >
 > Last verified: **2026-12-10**. `main` == `origin/main` at `05bc5f9` plus
 > the uncommitted mandatory-ingest-token change. Backend **671 tests pass**,
-> frontend **220 tests pass**.
+> frontend **267 tests pass**.
 
 ---
 
@@ -98,7 +98,7 @@ Pages learn *what changed* from the cursor-based live feed
 
 1. **Run tests after any change.** Backend:
    `cd backend && ..\.venv\Scripts\python.exe -m pytest -q` (671 passed,
-   ~136 s). Frontend: `cd frontend && npm run test -- --run` (220 passed;
+   ~136 s). Frontend: `cd frontend && npm run test -- --run` (267 passed;
    `npx vitest run --pool=threads` if the default pool times out). Both
    must stay green. **CI runs both suites (`.github/workflows/ci.yml`); the test suites are the gate.**
 2. **Backend tests run against in-memory SQLite**, never PostgreSQL.
@@ -201,7 +201,7 @@ cd backend
 # ---------- Frontend ----------
 cd frontend
 npm install
-npm run test -- --run          # vitest run: 220 passed
+npm run test -- --run          # vitest run: 267 passed
 npx vitest run --pool=threads # fallback when the default pool times out
 npm run test:watch             # watch mode
 npm run build                  # tsc -b && vite build
@@ -1523,7 +1523,7 @@ frontend/src/
   - Backend: **671 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
     11 live-feed contract tests, live-index migration tests and 11 System
     Status (`/health/status`) contract/counter tests.
-  - Frontend: **220 tests pass** (`npm run test -- --run --pool=threads`;
+  - Frontend: **267 tests pass** (`npm run test -- --run --pool=threads`;
     the default pool can time out worker startup on this machine), incl.
     8 Settings/ConfigEditor flow tests, 12 config-helper tests, 13
     `liveConnection` store tests and 7 System Status page tests.

@@ -29,6 +29,8 @@ import {
   type RuntimeConfigData,
   type SystemConfigResponse,
 } from '../../types/config'
+import { formatClock, formatDateTime } from '../../lib/format'
+import { describeError } from '../../lib/errors'
 
 /**
  * Runtime detection-configuration editor (Settings page).
@@ -84,11 +86,7 @@ export default function ConfigEditor() {
         setLastUpdated(new Date())
       } catch (err) {
         if (cancelled) return
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'The system configuration could not be loaded.',
-        )
+        setError(describeError(err, 'The system configuration could not be loaded.'))
       } finally {
         if (!cancelled) setLoading(false)
       }
@@ -108,6 +106,17 @@ export default function ConfigEditor() {
   const invalid = Object.keys(fieldErrors).length > 0
   const dirty = Boolean(draft && loaded && !configsEqual(draft, loaded.config))
   const busy = pendingAction !== null
+  // Closing or reloading the tab with unsaved edits would lose them silently
+  // (heuristic 5: prevent the error before it happens).
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
 
   const handleFieldChange = (path: ConfigFieldPath, raw: string) => {
     setDraft((current) =>
@@ -136,11 +145,7 @@ export default function ConfigEditor() {
       )
       refresh()
     } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : 'The configuration could not be saved.',
-      )
+      setActionError(describeError(err, 'The configuration could not be saved.'))
     } finally {
       setPendingAction(null)
     }
@@ -163,11 +168,7 @@ export default function ConfigEditor() {
       setNotice(`Built-in defaults restored as version ${response.version}.`)
       refresh()
     } catch (err) {
-      setActionError(
-        err instanceof Error
-          ? err.message
-          : 'The configuration could not be reset.',
-      )
+      setActionError(describeError(err, 'The configuration could not be reset.'))
     } finally {
       setPendingAction(null)
       setConfirmReset(false)
@@ -264,10 +265,10 @@ export default function ConfigEditor() {
               ? ` · updated by ${loaded.updated_by} (${loaded.updated_by_role ?? 'unknown role'})`
               : ' · built-in defaults (never saved)'}
             {loaded.updated_at
-              ? ` · ${new Date(loaded.updated_at).toLocaleString()}`
+              ? ` · ${formatDateTime(loaded.updated_at)}`
               : ''}
             {lastUpdated
-              ? ` · reloaded ${lastUpdated.toLocaleTimeString()}`
+              ? ` · reloaded ${formatClock(lastUpdated)}`
               : ''}
           </p>
 

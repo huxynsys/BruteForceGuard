@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
   ScrollText,
@@ -11,9 +11,13 @@ import {
   LifeBuoy,
   Shield,
   History,
+  CircleHelp,
 } from 'lucide-react'
 import Topbar from './Topbar'
 import { liveConnection } from '../../lib/liveConnection'
+import { pageTitleFor } from '../../lib/pageTitles'
+import { createShortcutHandler } from '../../lib/shortcuts'
+import ShortcutsDialog from './ShortcutsDialog'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -25,6 +29,32 @@ const NAV_ITEMS = [
 ]
 
 export default function Layout() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [helpOpen, setHelpOpen] = useState(false)
+
+  // The browser tab names the page (heuristic 1: always say where you are).
+  useEffect(() => {
+    document.title = `${pageTitleFor(location.pathname).title} · BruteForceGuard`
+  }, [location.pathname])
+
+  // Keyboard shortcuts (heuristic 7). Off while typing; see lib/shortcuts.
+  useEffect(() => {
+    const onKeyDown = createShortcutHandler({
+      navigate,
+      openHelp: () => setHelpOpen(true),
+      focusSearch: () => {
+        const box = document.querySelector<HTMLInputElement>('input[type="search"]')
+        if (!box) return false
+        box.focus()
+        box.select()
+        return true
+      },
+    })
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [navigate])
+
   // Start the single shared live-feed poll loop for the whole app; stop it on
   // unmount so no timer or listener leaks. Pages subscribe to its changes.
   useEffect(() => {
@@ -78,6 +108,15 @@ export default function Layout() {
           <SettingsIcon size={17} aria-hidden="true" />
           Settings
         </NavLink>
+        <NavLink
+          to="/help"
+          className={({ isActive }) =>
+            `nav-link${isActive ? ' active' : ''}`
+          }
+        >
+          <CircleHelp size={17} aria-hidden="true" />
+          Help
+        </NavLink>
 
         <div className="sidebar-footer">
           <div className="sidebar-footer-icon"><LifeBuoy size={15} aria-hidden="true" /></div>
@@ -95,6 +134,7 @@ export default function Layout() {
         </div>
       </main>
 
+      {helpOpen && <ShortcutsDialog onClose={() => setHelpOpen(false)} />}
       <nav className="mobile-nav" aria-label="Mobile navigation">
         {NAV_ITEMS.slice(0, 5).map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `mobile-nav__item${isActive ? ' active' : ''}`}>

@@ -2,17 +2,8 @@ import { useNavigate } from 'react-router-dom'
 import type { AttackSession } from '../../types'
 import { detectionLabel } from '../../lib/detectionLabels'
 import { SeverityBadge } from '../ui/Cards'
+import { formatDateTime } from '../../lib/format'
 
-function shortTime(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleTimeString([], {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      })
-}
 
 export default function SessionTable({ sessions }: { sessions: AttackSession[] }) {
   const navigate = useNavigate()
@@ -57,7 +48,7 @@ export default function SessionTable({ sessions }: { sessions: AttackSession[] }
                   {session.status}
                 </span>
               </td>
-              <td className="mono">{shortTime(session.last_seen_at)}</td>
+              <td className="mono">{formatDateTime(session.last_seen_at)}</td>
             </tr>
           ))}
         </tbody>

@@ -12,6 +12,16 @@ export function formatTime(iso: string | null | undefined): string {
   })
 }
 
+/** Wall-clock time of a Date, in the same 24-hour style as every other time in the app. */
+export function formatClock(date: Date): string {
+  return date.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  })
+}
+
 export function formatDateTime(iso: string | null | undefined): string {
   if (!iso) return '—'
   const date = new Date(iso)

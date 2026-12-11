@@ -9,7 +9,7 @@ import SessionTable from '../components/sessions/SessionTable'
 type StatusTab = 'all' | 'active' | 'closed'
 
 export default function Sessions() {
-  const { data, loading, error, lastUpdated, refresh } = useApi(
+  const { data, loading, error, refresh } = useApi(
     () => fetchSessions(),
     undefined,
   )
@@ -68,7 +68,6 @@ export default function Sessions() {
         ))}
         <span className="toolbar-meta mono">
           {filtered.length} sessions
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
         </span>
       </div>
 

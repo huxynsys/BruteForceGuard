@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { describeError } from '../lib/errors'
 
 export interface ApiState<T> {
   data: T | null
@@ -47,9 +48,7 @@ export function useApi<T>(
         setLastUpdated(new Date())
       } catch (err) {
         if (cancelled) return
-        setError(
-          err instanceof Error ? err.message : 'Unknown error occurred',
-        )
+        setError(describeError(err, 'Unknown error occurred'))
       } finally {
         if (!cancelled) setLoading(false)
       }

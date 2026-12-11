@@ -10,6 +10,10 @@ import AlertTable from '../components/alerts/AlertTable'
 import AlertDetailPanel from '../components/alerts/AlertDetailPanel'
 import { ALERT_STATUSES, alertStatusLabel } from '../lib/labels'
 import { detectionLabel } from '../lib/detectionLabels'
+import { describeError } from '../lib/errors'
+import { canTransition } from '../lib/alerts'
+import { getSession } from '../lib/session'
+import { TRIAGE_ROLE } from '../api/client'
 import type { Alert, AlertStatus, Severity } from '../types'
 
 const SEVERITIES: Severity[] = ['critical', 'high', 'medium', 'low']
@@ -45,6 +49,8 @@ export default function Alerts() {
   const [pendingId, setPendingId] = useState<number | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // The last triage move, so it can be taken back (heuristic 3: user control and freedom).
+  const [undo, setUndo] = useState<{ alert: Alert; previous: AlertStatus } | null>(null)
   const [exporting, setExporting] = useState(false)
   /** Alert whose details side panel is open. */
   const [selectedId, setSelectedId] = useState<number | null>(null)
@@ -62,7 +68,7 @@ export default function Alerts() {
   // Any filter or page change produces a new key, which refetches at once.
   const refetchKey = JSON.stringify({ ...filters, page })
 
-  const { data, loading, error, lastUpdated, refresh } = useApi(
+  const { data, loading, error, refresh } = useApi(
     () =>
       fetchAlertsPage({
         ...filters,
@@ -107,6 +113,7 @@ export default function Alerts() {
   const clearFeedbacks = () => {
     setActionError(null)
     setNotice(null)
+    setUndo(null)
   }
 
   /** Every filter change resets paging (the result set changed). */
@@ -145,7 +152,14 @@ export default function Alerts() {
 
   const closePanel = () => setSelectedId(null)
 
-  const handleStatusChange = async (alert: Alert, next: AlertStatus, reason?: string) => {
+  const handleStatusChange = async (
+    alert: Alert,
+    next: AlertStatus,
+    reason?: string,
+    options: { offerUndo?: boolean } = {},
+  ) => {
+    const { offerUndo = true } = options
+    const previous = alert.status as AlertStatus
     setPendingId(alert.id)
     clearFeedbacks()
 
@@ -154,13 +168,17 @@ export default function Alerts() {
       setNotice(
         `Alert #${alert.id} marked as ${alertStatusLabel(next).toLowerCase()}.`,
       )
+      // Offer Undo only when the move back is allowed for this role (an analyst
+      // may not reopen a closed alert), so Undo never fails by design.
+      const role = getSession()?.role ?? TRIAGE_ROLE
+      if (offerUndo && canTransition(next, previous, role)) {
+        setUndo({ alert: { ...alert, status: next }, previous })
+      }
       // Reload from the backend: the row must show the persisted value.
       refresh()
     } catch (err) {
       setActionError(
-        `Could not update alert #${alert.id}: ${
-          err instanceof Error ? err.message : 'unknown error'
-        }`,
+        `Could not update alert #${alert.id}. ${describeError(err, 'Please try again.')}`,
       )
     } finally {
       setPendingId(null)
@@ -287,13 +305,32 @@ export default function Alerts() {
       {notice && (
         <div className="alert-banner alert-banner--ok" role="status">
           <span>{notice}</span>
-          <button
-            type="button"
-            className="neo-button neo-button--sm"
-            onClick={() => setNotice(null)}
-          >
-            Dismiss
-          </button>
+          <span className="alert-banner__actions">
+            {undo && (
+              <button
+                type="button"
+                className="neo-button neo-button--sm"
+                disabled={pendingId !== null}
+                onClick={() =>
+                  void handleStatusChange(undo.alert, undo.previous, 'Undo', {
+                    offerUndo: false,
+                  })
+                }
+              >
+                Undo
+              </button>
+            )}
+            <button
+              type="button"
+              className="neo-button neo-button--sm"
+              onClick={() => {
+                setNotice(null)
+                setUndo(null)
+              }}
+            >
+              Dismiss
+            </button>
+          </span>
         </div>
       )}
 
@@ -327,7 +364,6 @@ export default function Alerts() {
             : hasFilters
               ? `${plural(total, 'alert')} match`
               : plural(total, 'alert')}
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
         </span>
       </div>
 

@@ -17,11 +17,9 @@ import type {
   ReputationResult,
   ThreatIntelLookup,
 } from '../types/intelligence'
+import { formatDateTime } from '../lib/format'
 
-function fullTime(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString()
-}
+const fullTime = formatDateTime
 
 /**
  * Analyst investigation page for a single alert (Phase 7).

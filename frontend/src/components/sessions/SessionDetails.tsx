@@ -9,14 +9,10 @@ import RiskFactors from '../intelligence/RiskFactors'
 import ReputationPanel from '../intelligence/ReputationPanel'
 import MitreTechnique from '../intelligence/MitreTechnique'
 import { getReputation, listMitreMappings } from '../../api/intelligence'
+import { formatDateTime } from '../../lib/format'
 import type { MitreContext, ReputationResult } from '../../types/intelligence'
 
-function fullTime(iso: string): string {
-  const d = new Date(iso)
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleString()
-}
+const fullTime = formatDateTime
 
 export default function SessionDetails({
   session,

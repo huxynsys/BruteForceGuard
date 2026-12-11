@@ -6,6 +6,9 @@ import { EmptyState, ErrorState, LoadingState } from '../components/ui/States'
 import { useApi } from '../hooks/useApi'
 import { useLiveRefresh } from '../hooks/useLive'
 import type { BlacklistEntry } from '../types'
+import { describeError } from '../lib/errors'
+import { formatDateTime } from '../lib/format'
+import { isValidIp } from '../lib/ip'
 
 type ListType = 'BLOCKLIST' | 'WHITELIST'
 type ConfirmationTarget = BlacklistEntry | null
@@ -59,6 +62,10 @@ export default function IPManagementPage() {
       setError('Enter an IPv4 or IPv6 address before saving.')
       return
     }
+    if (!isValidIp(ipAddress)) {
+      setError(`"${ipAddress}" is not a valid IP address. Use a form like 203.0.113.10 or 2001:db8::1.`)
+      return
+    }
 
     setPendingAction(form.listType === 'BLOCKLIST' ? 'block' : 'whitelist')
     setError(null)
@@ -72,9 +79,7 @@ export default function IPManagementPage() {
       refreshLists()
       setNotice(`${ipAddress} added to the ${form.listType.toLowerCase()}.`)
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'The IP could not be saved for management.',
-      )
+      setError(describeError(err, 'The IP could not be saved. Please try again.'))
     } finally {
       setPendingAction(null)
     }
@@ -91,9 +96,7 @@ export default function IPManagementPage() {
       refreshLists()
       setNotice(`${entryLabel(entry)} removed from the ${entry.list_type.toLowerCase()}.`)
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'The management entry could not be removed.',
-      )
+      setError(describeError(err, 'The entry could not be removed. Please try again.'))
     } finally {
       setPendingAction(null)
     }
@@ -229,7 +232,7 @@ export default function IPManagementPage() {
                       {entry.description || 'No note provided'}
                     </div>
                     <div className="entry-meta muted">
-                      Added by {entry.added_by ?? 'unknown'} · {new Date(entry.created_at).toLocaleString()}
+                      Added by {entry.added_by ?? 'unknown'} · {formatDateTime(entry.created_at)}
                     </div>
                   </div>
                   <button
@@ -266,7 +269,7 @@ export default function IPManagementPage() {
                       {entry.description || 'No note provided'}
                     </div>
                     <div className="entry-meta muted">
-                      Added by {entry.added_by ?? 'unknown'} · {new Date(entry.created_at).toLocaleString()}
+                      Added by {entry.added_by ?? 'unknown'} · {formatDateTime(entry.created_at)}
                     </div>
                   </div>
                   <button

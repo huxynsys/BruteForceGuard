@@ -13,6 +13,7 @@ const PAGE_TITLES: Record<string, PageTitle> = {
   '/audit': { title: 'Security Audit Log', subtitle: 'Immutable trail of security-sensitive actions' },
   '/status': { title: 'System Status', subtitle: 'Subsystem health and operational metrics' },
   '/settings': { title: 'Settings', subtitle: 'Dashboard configuration' },
+  '/help': { title: 'Help', subtitle: 'How BruteForceGuard works and how to use it' },
 }
 
 /** Title for a route, including detail pages such as `/alerts/42`. */

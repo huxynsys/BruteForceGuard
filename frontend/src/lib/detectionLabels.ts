@@ -2,6 +2,7 @@ export const DETECTION_LABELS: Record<string, string> = {
   single_account: 'Single Account Brute Force',
   single_account_bruteforce: 'Single Account Brute Force',
   password_spray: 'Password Spray',
+  password_spraying: 'Password Spray',
   distributed: 'Distributed Brute Force',
   distributed_bruteforce: 'Distributed Brute Force',
   failed_success: 'Failed -> Success',

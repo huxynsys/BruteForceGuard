@@ -58,3 +58,28 @@ and overridden. The SECOND (near line 1044) is the live theme. Edit that one onl
   (`toolbar-end`). The result count and status chips (`list-head`) sit directly above the
   table they describe. Pager: info on the left, the four buttons as one group on the right.
   In a form, label, input and hint form one unit with more space between units.
+
+## NN/g usability heuristics (how each is met; keep following them)
+1. Visibility of system status: the browser tab names the page (`Layout`), the top bar shows
+   live/health state, every page has loading, empty and error states, and a triage change
+   shows a confirmation message. Times are 24-hour everywhere (`lib/format.ts`).
+2. Match with the real world: analyst words, not codes. Use `detectionLabel` and
+   `alertStatusLabel`; never show raw keys like `password_spraying` or numeric ids alone.
+3. User control and freedom: triage changes offer Undo (only when the role may move back),
+   dialogs close with Esc or the X, destructive actions ask first, filters have Clear.
+4. Consistency: one date format (`formatDateTime`), one error voice (`describeError`),
+   one button style set, same toolbar and list layout on every list page.
+5. Error prevention: IP addresses are checked before sending (`lib/ip.ts`), Settings warns
+   before the tab closes with unsaved edits, invalid fields keep Save disabled, only valid
+   triage actions are shown.
+6. Recognition over recall: labels sit beside their controls (Audit From/To), selected
+   filters and tabs are visibly selected, shortcuts are listed in a dialog (`?`) and on Help.
+7. Flexibility and efficiency: keyboard shortcuts (`lib/shortcuts.ts`): `g` then a letter
+   to go to a page, `/` to search, `?` for the list. Off while typing in a field.
+8. Minimalist design: Settings thresholds are collapsible groups, rows show only valid
+   actions, the result count appears once (above the table), not twice.
+9. Help with errors: `describeError` turns network and HTTP failures into a sentence that
+   says what happened and what to do. Never show "Request failed with status code 500".
+10. Help and documentation: the Help page (`/help`) explains statuses, severities, detections,
+    how to connect an app, data retention and shortcuts. It states no numeric thresholds,
+    because admins change those in Settings; link to Settings instead.

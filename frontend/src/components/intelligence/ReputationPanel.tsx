@@ -6,6 +6,7 @@
 
 import type { ReputationResult } from '../../types/intelligence'
 import { reputationLevelClass, reputationLevelLabel } from '../../lib/risk'
+import { formatDateTime } from '../../lib/format'
 
 interface ReputationPanelProps {
   reputation: ReputationResult | null
@@ -77,14 +78,14 @@ export default function ReputationPanel({ reputation, loading = false }: Reputat
         <dt>First Seen</dt>
         <dd className="mono">
           {reputation.first_seen
-            ? new Date(reputation.first_seen).toLocaleString()
+            ? formatDateTime(reputation.first_seen)
             : '—'}
         </dd>
 
         <dt>Last Seen</dt>
         <dd className="mono">
           {reputation.last_seen
-            ? new Date(reputation.last_seen).toLocaleString()
+            ? formatDateTime(reputation.last_seen)
             : '—'}
         </dd>
       </dl>

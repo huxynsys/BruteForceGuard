@@ -158,7 +158,7 @@ export default function Events() {
   // Any filter or page change produces a new key, which refetches at once.
   const refetchKey = JSON.stringify({ search, result, sort, page })
 
-  const { data, loading, error, lastUpdated, refresh } = useApi(
+  const { data, loading, error, refresh } = useApi(
     () =>
       fetchEventGroups({
         search: search === '' ? undefined : search,
@@ -292,7 +292,6 @@ export default function Events() {
           {loading && data
             ? 'Refreshing...'
             : `${total} group${total === 1 ? '' : 's'}`}
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
         </span>
       </div>
 

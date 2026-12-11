@@ -6,15 +6,9 @@ import { pageTitleFor } from '../../lib/pageTitles'
 import { useApi, POLL_INTERVAL } from '../../hooks/useApi'
 import { fetchHealth } from '../../api/dashboard'
 import LiveStatusIndicator from './LiveStatusIndicator'
+import { formatClock } from '../../lib/format'
 
 
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString([], {
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  })
-}
 
 export default function Topbar() {
   const location = useLocation()
@@ -54,7 +48,7 @@ export default function Topbar() {
             <span className="dot" aria-hidden="true" />
             {healthy ? 'SYSTEM HEALTHY' : 'DISCONNECTED'}
             {lastUpdated && (
-              <span className="updated">Last updated: {formatTime(lastUpdated)}</span>
+              <span className="updated">Last updated: {formatClock(lastUpdated)}</span>
             )}
           </div>
         </div>

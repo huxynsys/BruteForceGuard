@@ -12,6 +12,7 @@ import IPManagementPage from './pages/IPManagement'
 import AuditLog from './pages/AuditLog'
 import SystemStatus from './pages/SystemStatus'
 import Login from './pages/Login'
+import Help from './pages/Help'
 import AuthGate from './components/layout/AuthGate'
 
 export default function App() {
@@ -31,6 +32,7 @@ export default function App() {
             <Route path="/ip-management" element={<IPManagementPage />} />
             <Route path="/audit" element={<AuditLog />} />
             <Route path="/status" element={<SystemStatus />} />
+            <Route path="/help" element={<Help />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
         </Route>

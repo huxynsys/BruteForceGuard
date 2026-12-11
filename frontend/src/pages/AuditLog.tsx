@@ -50,7 +50,7 @@ export default function AuditLog() {
   // Any filter or page change produces a new key, which refetches at once.
   const refetchKey = JSON.stringify({ action, result, user, since, until, page })
 
-  const { data, loading, error, lastUpdated, refresh } = useApi(
+  const { data, loading, error, refresh } = useApi(
     () =>
       fetchAuditLog({
         action: action === 'all' ? undefined : action,
@@ -179,24 +179,34 @@ export default function AuditLog() {
           Filter
         </button>
 
-        <input
-          className="neo-input"
-          type="datetime-local"
-          value={sinceInput}
-          aria-label="Recorded at or after"
-          onChange={(event) =>
-            applyFilter(() => setSinceInput(event.target.value))
-          }
-        />
-        <input
-          className="neo-input"
-          type="datetime-local"
-          value={untilInput}
-          aria-label="Recorded at or before"
-          onChange={(event) =>
-            applyFilter(() => setUntilInput(event.target.value))
-          }
-        />
+        {/* Visible labels: which box is "from" and which is "to" should be readable,
+            not remembered (heuristic 6: recognition rather than recall). */}
+        <div className="date-range">
+        <label className="field-inline">
+          <span>From</span>
+          <input
+            className="neo-input"
+            type="datetime-local"
+            value={sinceInput}
+            aria-label="Recorded at or after"
+            onChange={(event) =>
+              applyFilter(() => setSinceInput(event.target.value))
+            }
+          />
+        </label>
+        <label className="field-inline">
+          <span>To</span>
+          <input
+            className="neo-input"
+            type="datetime-local"
+            value={untilInput}
+            aria-label="Recorded at or before"
+            onChange={(event) =>
+              applyFilter(() => setUntilInput(event.target.value))
+            }
+          />
+        </label>
+        </div>
 
         {hasFilters && (
           <button className="neo-button" type="button" onClick={clearFilters}>
@@ -228,7 +238,6 @@ export default function AuditLog() {
           {loading && data
             ? 'Refreshing...'
             : `${total} entr${total === 1 ? 'y' : 'ies'}`}
-          {lastUpdated ? ` · updated ${lastUpdated.toLocaleTimeString()}` : ''}
         </span>
       </div>
 
