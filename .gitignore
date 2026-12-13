@@ -1,0 +1,45 @@
+# Environment
+.env
+collectors/.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+*_out.txt
+*_output.txt
+vitest_output.txt
+
+# Local scratch / debug artifacts (never commit these)
+_*.txt
+_*.bat
+_*.ps1
+git_status.txt
+coverage/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker-compose.override.yml
+# Scratch output
+backend/*.txt
+!backend/requirements*.txt
+
+# database backups
+backups/
+archive/
