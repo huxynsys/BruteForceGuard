@@ -1,10 +1,16 @@
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.models.auth_event import AuthEvent
 from app.models.alert import Alert
+
+
+# The detectors count and summarise rows; none reads the raw payload or the user
+# agent, which can be large (a whole log line or JSON document per event). Deferring
+# them stops thousands of payloads being fetched and parsed on every ingest.
+_SLIM = (defer(AuthEvent.raw_event), defer(AuthEvent.user_agent))
 
 
 class DetectionService:
@@ -22,6 +28,7 @@ class DetectionService:
 
         statement = (
             select(AuthEvent)
+            .options(*_SLIM)
             .where(
                 AuthEvent.result == "failure",
                 AuthEvent.timestamp >= start_time,
@@ -44,7 +51,7 @@ class DetectionService:
 
         start_time = event.timestamp - timedelta(seconds=window_seconds)
 
-        statement = select(AuthEvent).where(
+        statement = select(AuthEvent).options(*_SLIM).where(
             AuthEvent.result == "failure",
             AuthEvent.timestamp >= start_time,
             AuthEvent.timestamp <= event.timestamp,
@@ -106,7 +113,7 @@ class DetectionService:
 
         start_time = event.timestamp - timedelta(seconds=window_seconds)
 
-        statement = select(AuthEvent).where(
+        statement = select(AuthEvent).options(*_SLIM).where(
             AuthEvent.result == "failure",
             AuthEvent.timestamp >= start_time,
             AuthEvent.timestamp <= event.timestamp,
@@ -173,7 +180,7 @@ class DetectionService:
 
         start_time = event.timestamp - timedelta(seconds=window_seconds)
 
-        statement = select(AuthEvent).where(
+        statement = select(AuthEvent).options(*_SLIM).where(
             AuthEvent.result == "failure",
             AuthEvent.timestamp >= start_time,
             AuthEvent.timestamp <= event.timestamp,
@@ -239,7 +246,7 @@ class DetectionService:
 
         start_time = event.timestamp - timedelta(seconds=window_seconds)
 
-        statement = select(AuthEvent).where(
+        statement = select(AuthEvent).options(*_SLIM).where(
             AuthEvent.result == "failure",
             AuthEvent.timestamp >= start_time,
             AuthEvent.timestamp < event.timestamp,
@@ -303,7 +310,7 @@ class DetectionService:
 
         start_time = event.timestamp - timedelta(seconds=window_seconds)
 
-        statement = select(AuthEvent).where(
+        statement = select(AuthEvent).options(*_SLIM).where(
             AuthEvent.result == "failure",
             AuthEvent.timestamp >= start_time,
             AuthEvent.timestamp <= event.timestamp,
@@ -370,7 +377,7 @@ class DetectionService:
 
         start_time = event.timestamp - timedelta(seconds=window_seconds)
 
-        statement = select(AuthEvent).where(
+        statement = select(AuthEvent).options(*_SLIM).where(
             AuthEvent.result == "failure",
             AuthEvent.timestamp >= start_time,
             AuthEvent.timestamp <= event.timestamp,

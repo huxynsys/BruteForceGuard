@@ -7,7 +7,7 @@ to an internal reputation score 0-100 with an explicit level.
 
 from datetime import datetime, timezone
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from app.intelligence.config import reputation_level_for_score
@@ -30,17 +30,30 @@ class ReputationService:
     def __init__(self, db: Session):
         self.db = db
 
-    def _events_for(self, source_ip: str) -> list[AuthEvent]:
-        statement = select(AuthEvent).where(
-            AuthEvent.source_ip == source_ip,
-        )
-        return list(self.db.scalars(statement))
+    def _event_stats(self, source_ip: str):
+        """One aggregate row for every event of an IP.
 
-    def _alerts_for(self, source_ip: str) -> list[Alert]:
-        statement = select(Alert).where(
-            Alert.source_ip == source_ip,
-        )
-        return list(self.db.scalars(statement))
+        A busy attacker can own hundreds of thousands of events, so counting
+        them in Python (loading each row as an object) made the cost of one
+        alert grow with the attacker's whole history. The database counts them
+        instead and returns a single row, whatever the volume.
+        """
+        statement = select(
+            func.count(AuthEvent.id),
+            func.coalesce(func.sum(case((AuthEvent.result == "failure", 1), else_=0)), 0),
+            func.coalesce(func.sum(case((AuthEvent.result == "success", 1), else_=0)), 0),
+            # NULL is ignored by COUNT(DISTINCT); empty strings are excluded to
+            # match the old "if e.username" check.
+            func.count(func.distinct(case((AuthEvent.username != "", AuthEvent.username)))),
+            func.count(func.distinct(case((AuthEvent.service != "", AuthEvent.service)))),
+            func.min(AuthEvent.timestamp),
+            func.max(AuthEvent.timestamp),
+        ).where(AuthEvent.source_ip == source_ip)
+        return self.db.execute(statement).one()
+
+    def _alert_count(self, source_ip: str) -> int:
+        statement = select(func.count(Alert.id)).where(Alert.source_ip == source_ip)
+        return int(self.db.scalar(statement) or 0)
 
     def _sessions_for(self, source_ip: str) -> list[AttackSession]:
         sessions = list(
@@ -52,36 +65,26 @@ class ReputationService:
 
     def build_profile(self, source_ip: str) -> dict:
         """Behavioural profile of a source IP (section 7.9)."""
-        events = self._events_for(source_ip)
-        alerts = self._alerts_for(source_ip)
+        total, failures, successes, usernames, services, first, last = self._event_stats(
+            source_ip
+        )
         sessions = self._sessions_for(source_ip)
 
-        failures = [e for e in events if e.result == "failure"]
-        successes = [e for e in events if e.result == "success"]
-        total = len(events)
-
-        failure_rate = (len(failures) / total) if total else None
-
-        usernames = {e.username for e in events if e.username}
-        services = {e.service for e in events if e.service}
-
-        timestamps = [_aware(e.timestamp) for e in events if e.timestamp]
-        timestamps = [t for t in timestamps if t is not None]
-
-        first_seen = min(timestamps) if timestamps else None
-        last_seen = max(timestamps) if timestamps else None
+        total = int(total or 0)
+        failures = int(failures or 0)
+        failure_rate = (failures / total) if total else None
 
         return {
             "source_ip": source_ip,
             "failure_rate": failure_rate,
-            "failure_count": len(failures),
-            "success_count": len(successes),
-            "unique_usernames": len(usernames),
-            "unique_services": len(services),
+            "failure_count": failures,
+            "success_count": int(successes or 0),
+            "unique_usernames": int(usernames or 0),
+            "unique_services": int(services or 0),
             "attack_sessions": len(sessions),
-            "alert_count": len(alerts),
-            "first_seen": first_seen,
-            "last_seen": last_seen,
+            "alert_count": self._alert_count(source_ip),
+            "first_seen": _aware(first),
+            "last_seen": _aware(last),
         }
 
     def reputation_score(self, profile: dict) -> int:

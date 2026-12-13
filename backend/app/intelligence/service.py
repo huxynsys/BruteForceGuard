@@ -53,6 +53,19 @@ class IntelligenceService:
     # ------------------------------------------------------------------
     # Lookups
     # ------------------------------------------------------------------
+    def _recover(self) -> None:
+        """Roll the shared session back after a failed best-effort step.
+
+        All steps share one database session. When a query fails on PostgreSQL
+        the whole transaction is aborted, and every later statement then fails
+        with "current transaction is aborted". Rolling back here keeps a failure
+        in one step from breaking the steps after it (bulkhead).
+        """
+        try:
+            self.db.rollback()
+        except Exception:  # pragma: no cover - the connection itself is gone
+            logger.exception("session rollback failed")
+
     def lookup_ip(self, ip: str) -> ThreatIntelLookup:
         try:
             if not self.provider.is_available():
@@ -62,6 +75,7 @@ class IntelligenceService:
             return self.provider.lookup_ip(ip)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("intelligence provider lookup failed: %s", exc)
+            self._recover()
             return ThreatIntelLookup(
                 indicator=ip, indicator_type="ipv4", known=False,
             )
@@ -77,6 +91,7 @@ class IntelligenceService:
             return self.provider.lookup_indicator(username, "username")
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("intelligence provider lookup failed: %s", exc)
+            self._recover()
             return ThreatIntelLookup(
                 indicator=username, indicator_type="username", known=False,
             )
@@ -88,6 +103,7 @@ class IntelligenceService:
             return self.reputation_service.get_reputation(source_ip)
         except Exception as exc:  # pragma: no cover - defensive
             logger.warning("reputation calculation failed: %s", exc)
+            self._recover()
             return None
 
     def get_mitre(self, detection_type: str | None) -> MitreContext:
@@ -130,7 +146,7 @@ class IntelligenceService:
             distinct_services = int(evidence["distinct_services"])
 
         if ti is None:
-            ti = self.lookup_ip(str(alert.source_ip)) if alert.source_ip else None
+            ti = self.lookup_ip(source_ip) if source_ip else None
 
         if username_ti is None:
             username_ti = (
@@ -170,7 +186,11 @@ class IntelligenceService:
     ) -> Alert:
         """Compute and persist intelligence context on an alert (7.12)."""
         try:
-            reputation = self.get_reputation(str(alert.source_ip))
+            # Multi-IP detections (distributed, credential stuffing) have no single
+            # source IP. str(None) is the text "None", which an inet column rejects
+            # and which aborted the whole transaction on PostgreSQL.
+            source_ip = str(alert.source_ip) if alert.source_ip else None
+            reputation = self.get_reputation(source_ip)
             # Resolve threat-intelligence once and reuse it for both risk
             # scoring and the persisted threat_intelligence field (Part 4),
             # avoiding repeated identical lookups during one enrichment.
@@ -235,6 +255,7 @@ class IntelligenceService:
                 getattr(alert, "id", "?"),
                 exc,
             )
+            self._recover()
 
         return alert
 
@@ -296,6 +317,7 @@ class IntelligenceService:
                 getattr(session, "id", "?"),
                 exc,
             )
+            self._recover()
 
         return session
 

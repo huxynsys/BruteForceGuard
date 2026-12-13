@@ -113,6 +113,10 @@ class Settings(BaseSettings):
     db_pool_size: int = 10
     db_max_overflow: int = 20
     db_pool_timeout_seconds: float = 10.0
+    # Ask PostgreSQL to plan every statement from its real values (see
+    # app/db/database.py). Turn off only behind a pooler that rejects startup options
+    # (PgBouncer in transaction mode).
+    db_force_custom_plans: bool = True
     # Data retention.  RETENTION_DAYS=0 turns it off.  Otherwise, every
     # RETENTION_INTERVAL_MINUTES the backend writes events older than that many
     # days (and alerts closed for that long, with their history) to CSV files in

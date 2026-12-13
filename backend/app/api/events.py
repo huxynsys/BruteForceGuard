@@ -99,6 +99,10 @@ def create_event(
                 result.rule_id,
                 new_event.id,
             )
+            # A failed query leaves the shared session's transaction aborted. The
+            # event is already committed, so clear the session and carry on: the
+            # caller still gets 200 and does not retry (which would duplicate it).
+            db.rollback()
         # Notify after enrichment so the message carries the risk score.
         notify_alert(result.alert)
 
