@@ -8,7 +8,7 @@
 > conventions, UPDATE THIS FILE.
 >
 > Last verified: **2026-12-10**. `main` == `origin/main` at `05bc5f9` plus
-> the uncommitted mandatory-ingest-token change. Backend **671 tests pass**,
+> the uncommitted mandatory-ingest-token change. Backend **713 tests pass**,
 > frontend **267 tests pass**.
 
 ---
@@ -1520,7 +1520,7 @@ frontend/src/
   working tree carries the (uncommitted) runtime-configuration editor, live
   change-feed feature and System Status page.
 - **Tests:**
-  - Backend: **671 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
+  - Backend: **713 tests pass** (`backend/pytest` full suite, ~2.5min), incl.
     11 live-feed contract tests, live-index migration tests and 11 System
     Status (`/health/status`) contract/counter tests.
   - Frontend: **267 tests pass** (`npm run test -- --run --pool=threads`;
@@ -1541,6 +1541,7 @@ frontend/src/
   9. `INGEST_API_TOKENS` is mandatory when `APP_ENV=production` (startup refuses without it).
   10. Retention (`app/services/retention_service.py`, `RETENTION_*`/`ARCHIVE_DIR`): archives old events and long-closed alerts to CSV then deletes; scheduled by `retention_loop` in the `main.py` lifespan; audited as `retention.purge`; tests in `test_retention.py`.
   11. Ingest is rate limited in `nginx.conf` (`bfg_ingest`, `bfg_ingest_conn`); PostgreSQL pool is sized by `DB_POOL_SIZE`/`DB_MAX_OVERFLOW`/`DB_POOL_TIMEOUT_SECONDS` (the default pool of 15 was exhausted by 40 concurrent ingests, found by `scripts/ci_stack_test.sh`).
+  14. Performance (measured on 1.5M events, PostgreSQL): `reputation.py` aggregates in SQL (no row loading); `intelligence/service.py` `_recover()` rolls the shared session back after any failed best-effort step, and `events.py` rolls back and still answers 200 (a multi-IP alert once passed the text "None" to an `inet` column and returned 500); `database.py` `engine_options` sets pool size and `plan_cache_mode=force_custom_plan` (generic plans made one detector query 27x slower under attack); detector window queries defer `raw_event`/`user_agent` (`_SLIM`); the per-request blocklist check is cached for `BLOCKLIST_CACHE_SECONDS` in `crud/blacklist.py` and cleared on every edit. Tests: `test_ingest_resilience.py`, `test_reputation_aggregate.py`, `test_db_performance_settings.py`, `test_blocklist_cache.py`.
   13. ML anomaly detector (`app/intelligence/anomaly.py`, rule `ml_anomaly` in `RULES`, `DetectionService.detect_ml_anomaly`): IsolationForest on per-IP 10-min window features, trained in memory at startup and every `ANOMALY_RETRAIN_MINUTES` by `retrain_loop` (`main.py` lifespan), excludes already-alerted IPs from training, inert below `ANOMALY_MIN_TRAINING_WINDOWS`, fail-open. Alert evidence carries `anomaly_score` and `factors`. Deps pinned in `requirements.txt`. Tests: `test_anomaly.py`.
   12. CI job `stack` runs `scripts/ci_stack_test.sh` (real PostgreSQL + Nginx + smoke + rate limit + retention). Run locally after `docker compose -f docker-compose.prod.yml down` (fixed container names).
 

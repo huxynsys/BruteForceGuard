@@ -1,11 +1,55 @@
+import threading
+import time
 from ipaddress import IPv4Address, IPv6Address, ip_address
 from typing import List, Optional, Union
 
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import BlacklistedIP, BlacklistEntryType, IPListType
 from app.schemas.blacklist import BlacklistEntryCreate
 from app.utils.ip_utils import get_region_from_ip  # Will create this next
+
+
+# --- short-lived verdict cache ------------------------------------------------
+# The middleware asks "is this client blocked?" on EVERY request, which cost a new
+# session and two queries each time. The answer changes only when an admin edits the
+# lists, so it is kept per IP for BLOCKLIST_CACHE_SECONDS and cleared on every edit
+# made through this module. Process-local: with several workers an edit made in
+# another worker is seen after at most the TTL. 0 turns the cache off.
+_MAX_CACHED_IPS = 10_000
+_verdicts: dict[str, tuple[float, bool]] = {}
+_verdicts_lock = threading.Lock()
+
+
+def cached_blacklist_verdict(ip: str) -> bool | None:
+    """The remembered verdict for an IP, or None when unknown or expired."""
+    ttl = settings.blocklist_cache_seconds
+    if ttl <= 0:
+        return None
+    with _verdicts_lock:
+        hit = _verdicts.get(ip)
+        if hit is None:
+            return None
+        stored_at, blocked = hit
+        if time.monotonic() - stored_at >= ttl:
+            del _verdicts[ip]
+            return None
+        return blocked
+
+
+def remember_blacklist_verdict(ip: str, blocked: bool) -> None:
+    if settings.blocklist_cache_seconds <= 0:
+        return
+    with _verdicts_lock:
+        if len(_verdicts) >= _MAX_CACHED_IPS:
+            _verdicts.clear()  # bounded memory: a scan from many addresses cannot grow it
+        _verdicts[ip] = (time.monotonic(), blocked)
+
+
+def clear_blacklist_cache() -> None:
+    with _verdicts_lock:
+        _verdicts.clear()
 
 
 def _normalize_entry_value(entry: BlacklistEntryCreate) -> str | None:
@@ -93,6 +137,7 @@ def create_blacklist_entry(
         db.add(db_entry)
         db.commit()
         db.refresh(db_entry)
+        clear_blacklist_cache()
     return db_entry  # type: ignore
 
 
@@ -117,6 +162,7 @@ def delete_blacklist_entry(db: Session, entry_id: int) -> Optional[BlacklistedIP
     if db_entry:
         db.delete(db_entry)
         db.commit()
+        clear_blacklist_cache()
     return db_entry
 
 

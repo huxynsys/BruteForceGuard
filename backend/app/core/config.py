@@ -117,6 +117,8 @@ class Settings(BaseSettings):
     # app/db/database.py). Turn off only behind a pooler that rejects startup options
     # (PgBouncer in transaction mode).
     db_force_custom_plans: bool = True
+    # Seconds the per-request "is this IP blocked?" answer is remembered (0 = off).
+    blocklist_cache_seconds: int = 5
     # Learned anomaly detection (app/intelligence/anomaly.py). Trains on this site's own
     # events; stays inert until it has ANOMALY_MIN_TRAINING_WINDOWS windows of history.
     # ANOMALY_SENSITIVITY is the share of normal training windows the model may flag
@@ -212,6 +214,13 @@ class Settings(BaseSettings):
     def _validate_anomaly_positive(cls, value: int) -> int:
         if value < 1:
             raise ValueError("ANOMALY_RETRAIN_MINUTES and ANOMALY_TRAINING_DAYS must be at least 1")
+        return value
+
+    @field_validator("blocklist_cache_seconds")
+    @classmethod
+    def _validate_blocklist_cache(cls, value: int) -> int:
+        if not 0 <= value <= 300:
+            raise ValueError("BLOCKLIST_CACHE_SECONDS must be between 0 and 300")
         return value
 
     @field_validator("retention_days")

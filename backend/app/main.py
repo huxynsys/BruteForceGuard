@@ -139,8 +139,12 @@ async def blacklist_middleware(request: Request, call_next):
         db = None  # Initialize db outside try block
         try:
             ip_to_check: Union[IPv4Address, IPv6Address] = ip_address(client_host)
-            db = next(get_db())  # Get a DB session
-            if crud_blacklist.is_ip_blacklisted(db, ip_to_check):
+            blocked = crud_blacklist.cached_blacklist_verdict(str(ip_to_check))
+            if blocked is None:  # unknown or expired: ask the database
+                db = next(get_db())  # Get a DB session
+                blocked = crud_blacklist.is_ip_blacklisted(db, ip_to_check)
+                crud_blacklist.remember_blacklist_verdict(str(ip_to_check), blocked)
+            if blocked:
                 raise HTTPException(status_code=403, detail="Forbidden: Your IP address is blacklisted.")
         except ValueError:
             logger.warning(f"Invalid IP address format for client host: {client_host}")

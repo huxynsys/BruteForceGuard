@@ -85,6 +85,13 @@ def reader_headers():
 
 
 @pytest.fixture(autouse=True)
+def clear_blocklist_cache():
+    """A remembered "not blocked" must not leak into the next test."""
+    from app.crud.blacklist import clear_blacklist_cache
+    clear_blacklist_cache()
+    yield
+    clear_blacklist_cache()
+@pytest.fixture(autouse=True)
 def reset_runtime_config():
     """Isolate the process-local detection tuning between tests.
 
