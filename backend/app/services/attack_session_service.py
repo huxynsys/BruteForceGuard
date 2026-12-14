@@ -23,6 +23,7 @@ CORRELATION_KEYS = {
     "failed_success": ("source_ip", "username", "service"),
     "credential_stuffing": ("source_ip", "service"),
     "low_and_slow": ("source_ip", "username", "service"),
+    "ml_anomaly": ("source_ip", "service"),
 }
 
 

@@ -443,6 +443,64 @@ class DetectionService:
         return create_alert_if_new(self.db, alert_data)
 
 
+    # ===================== LEARNED ANOMALY (ML) =====================
+    def detect_ml_anomaly(self, event: AuthEvent, **_: object):
+        """Flag an address whose last 10 minutes look unlike this site's normal traffic.
+
+        Complements the rule detectors: it needs no fixed threshold, so it can catch
+        an attack that stays under them. It stays quiet for an address that already
+        has an active alert from another detector (the analyst is looking at it) and
+        until the model has been trained.
+        """
+        from app.intelligence import anomaly
+
+        if event.result != "failure" or not anomaly.detector.ready:
+            return None
+        rows = anomaly.recent_rows(self.db, event.source_ip, event.timestamp)
+        verdict = anomaly.detector.assess(rows)
+        if verdict is None:
+            return None
+        already_flagged = self.db.scalar(
+            select(Alert.id)
+            .where(
+                Alert.source_ip == event.source_ip,
+                Alert.alert_type != "ml_anomaly",
+                Alert.status.in_(("open", "acknowledged", "investigating")),
+            )
+            .limit(1)
+        )
+        if already_flagged is not None:
+            return None
+        stamps = sorted(r.timestamp for r in rows)
+        features = verdict.features
+        alert_data = {
+            "alert_type": "ml_anomaly",
+            "severity": verdict.severity,
+            "confidence": verdict.confidence,
+            "title": "Anomalous Login Behavior (ML)",
+            "description": anomaly.describe(verdict),
+            "source_ip": str(event.source_ip),
+            "username": None,
+            "service": event.service,
+            "mitre_technique": "T1110",
+            "evidence": {
+                "failure_count": int(features["failures"]),
+                "window_seconds": anomaly.WINDOW_SECONDS,
+                "distinct_users": int(features["distinct_users"]),
+                "distinct_source_ips": 1,
+                "services": [event.service] if event.service else [],
+                "first_seen": stamps[0].isoformat() if stamps else None,
+                "last_seen": stamps[-1].isoformat() if stamps else None,
+                "source_ip": str(event.source_ip),
+                "anomaly_score": round(verdict.decision, 4),
+                "model_windows": verdict.windows,
+                "model_trained_at": verdict.trained_at.isoformat(),
+                "factors": verdict.factors,
+            },
+        }
+        return create_alert_if_new(self.db, alert_data)
+
+
 # ===================== ALERT DEDUPLICATION =====================
 #: Only an *open* alert absorbs further detections of the same attack.  Once an
 #: analyst resolves an alert (or marks it a false positive) the next detection

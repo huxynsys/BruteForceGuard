@@ -20,6 +20,7 @@ MITRE_ALIASES = {
     "failed_then_success": "failed_then_success",
     "credential_stuffing": "credential_stuffing",
     "low_and_slow": "low_and_slow",
+    "ml_anomaly": "ml_anomaly",
 }
 
 MITRE_MAPPING: dict[str, dict[str, str]] = {
@@ -76,6 +77,15 @@ MITRE_MAPPING: dict[str, dict[str, str]] = {
         "description": (
             "Deliberately low-rate brute force spread across time to "
             "evade threshold-based detection."
+        ),
+    },
+    "ml_anomaly": {
+        "technique_id": "T1110",
+        "technique_name": "Brute Force",
+        "tactic": "Credential Access",
+        "description": (
+            "Login behaviour that a model trained on this site's normal traffic "
+            "finds unusual; consistent with automated credential guessing."
         ),
     },
 }

@@ -21,6 +21,7 @@ const SESSION_TYPE_LABELS: Record<string, string> = {
   failed_success: 'Failed -> Success',
   credential_stuffing: 'Credential Stuffing',
   low_and_slow: 'Low & Slow',
+  ml_anomaly: 'Anomalous Behavior',
 }
 
 export function sessionTypeLabel(key: string): string {

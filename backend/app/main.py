@@ -84,6 +84,14 @@ async def lifespan(app: FastAPI):
     except Exception:  # pragma: no cover - never block startup on bootstrap
         logger.exception("bootstrap administrator setup failed")
 
+    anomaly_task = None
+    if settings.anomaly_enabled:
+        import asyncio
+
+        from app.intelligence.anomaly import retrain_loop
+
+        anomaly_task = asyncio.create_task(retrain_loop())
+
     retention_task = None
     if settings.retention_days > 0:
         import asyncio
@@ -101,6 +109,8 @@ async def lifespan(app: FastAPI):
     finally:
         if retention_task is not None:
             retention_task.cancel()
+        if anomaly_task is not None:
+            anomaly_task.cancel()
 
 
 app = FastAPI(

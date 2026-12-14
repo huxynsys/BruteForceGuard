@@ -30,6 +30,13 @@ Development setup, tests and configuration are described further down.
   first, or the audit log, login limits and IP blocking will see the CDN.
 - Alerts can also go to email: set `SMTP_HOST`, `ALERT_EMAIL_FROM` and `ALERT_EMAIL_TO` in `.env` (see
   `.env.example`). It sends the same new alerts as the webhook, never delays ingestion, and never logs the password.
+- **Learned anomaly detection.** A scikit-learn IsolationForest learns this site's normal login behaviour (10-minute
+  windows per source address, from stored events; addresses that already alerted are left out) and raises an
+  `Anomalous Behavior (ML)` alert, with the features that stand out, when an address's failures look unlike it.
+  It catches attacks that stay under the fixed rule limits and stays quiet for an address another detector has
+  already flagged. It is inert until it has `ANOMALY_MIN_TRAINING_WINDOWS` windows of history (a fresh install
+  or the demo seeder never triggers it), keeps no model file, and can be turned off with `ANOMALY_ENABLED=false`.
+  Quality was measured on synthetic traffic only, so treat the numbers as a best case until it has run on real data.
 - **Data retention.** With `RETENTION_DAYS=7` (the `.env.example` default; `0` turns it off), every hour the backend
   writes events older than 7 days, and alerts closed for 7 days with their history, to CSV files in `ARCHIVE_DIR`
   (`auth_events-<time>.csv`, `alerts-<time>.csv`, `alert_status_history-<time>.csv`), then deletes them from the database.

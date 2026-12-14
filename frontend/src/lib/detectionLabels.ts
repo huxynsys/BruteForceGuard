@@ -9,6 +9,7 @@ export const DETECTION_LABELS: Record<string, string> = {
   failed_then_success: 'Failed -> Success',
   credential_stuffing: 'Credential Stuffing',
   low_and_slow: 'Low & Slow Attack',
+  ml_anomaly: 'Anomalous Behavior (ML)',
 }
 
 export function detectionLabel(key: string): string {

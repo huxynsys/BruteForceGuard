@@ -117,6 +117,17 @@ class Settings(BaseSettings):
     # app/db/database.py). Turn off only behind a pooler that rejects startup options
     # (PgBouncer in transaction mode).
     db_force_custom_plans: bool = True
+    # Learned anomaly detection (app/intelligence/anomaly.py). Trains on this site's own
+    # events; stays inert until it has ANOMALY_MIN_TRAINING_WINDOWS windows of history.
+    # ANOMALY_SENSITIVITY is the share of normal training windows the model may flag
+    # (0.01 = 1%); lower means fewer, surer alerts.
+    anomaly_enabled: bool = True
+    anomaly_sensitivity: float = 0.01
+    anomaly_min_training_windows: int = 300
+    anomaly_retrain_minutes: int = 360
+    anomaly_training_days: int = 7
+    anomaly_max_training_events: int = 200_000
+    anomaly_max_training_windows: int = 50_000
     # Data retention.  RETENTION_DAYS=0 turns it off.  Otherwise, every
     # RETENTION_INTERVAL_MINUTES the backend writes events older than that many
     # days (and alerts closed for that long, with their history) to CSV files in
@@ -180,6 +191,27 @@ class Settings(BaseSettings):
         value = value.strip()
         if value and not value.lower().startswith(("http://", "https://")):
             raise ValueError("ALERT_WEBHOOK_URL must start with http:// or https://")
+        return value
+
+    @field_validator("anomaly_sensitivity")
+    @classmethod
+    def _validate_anomaly_sensitivity(cls, value: float) -> float:
+        if not 0.001 <= value <= 0.2:
+            raise ValueError("ANOMALY_SENSITIVITY must be between 0.001 and 0.2")
+        return value
+
+    @field_validator("anomaly_min_training_windows")
+    @classmethod
+    def _validate_anomaly_min_windows(cls, value: int) -> int:
+        if value < 50:
+            raise ValueError("ANOMALY_MIN_TRAINING_WINDOWS must be at least 50")
+        return value
+
+    @field_validator("anomaly_retrain_minutes", "anomaly_training_days")
+    @classmethod
+    def _validate_anomaly_positive(cls, value: int) -> int:
+        if value < 1:
+            raise ValueError("ANOMALY_RETRAIN_MINUTES and ANOMALY_TRAINING_DAYS must be at least 1")
         return value
 
     @field_validator("retention_days")

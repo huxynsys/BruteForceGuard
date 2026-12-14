@@ -175,6 +175,7 @@ def test_dashboard_summary_contract_is_stable(client, test_engine, reader_header
         "failed_success": 0,
         "credential_stuffing": 0,
         "low_and_slow": 0,
+        "ml_anomaly": 0,
     }
 
     # Phase 7 intelligence KPIs

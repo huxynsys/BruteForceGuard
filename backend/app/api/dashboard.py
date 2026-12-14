@@ -28,6 +28,7 @@ DETECTION_KEYS = {
     "failed_then_success": "failed_success",
     "credential_stuffing": "credential_stuffing",
     "low_and_slow": "low_and_slow",
+    "ml_anomaly": "ml_anomaly",
 }
 
 SEVERITY_KEYS = ["critical", "high", "medium", "low"]

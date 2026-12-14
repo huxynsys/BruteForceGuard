@@ -1541,6 +1541,7 @@ frontend/src/
   9. `INGEST_API_TOKENS` is mandatory when `APP_ENV=production` (startup refuses without it).
   10. Retention (`app/services/retention_service.py`, `RETENTION_*`/`ARCHIVE_DIR`): archives old events and long-closed alerts to CSV then deletes; scheduled by `retention_loop` in the `main.py` lifespan; audited as `retention.purge`; tests in `test_retention.py`.
   11. Ingest is rate limited in `nginx.conf` (`bfg_ingest`, `bfg_ingest_conn`); PostgreSQL pool is sized by `DB_POOL_SIZE`/`DB_MAX_OVERFLOW`/`DB_POOL_TIMEOUT_SECONDS` (the default pool of 15 was exhausted by 40 concurrent ingests, found by `scripts/ci_stack_test.sh`).
+  13. ML anomaly detector (`app/intelligence/anomaly.py`, rule `ml_anomaly` in `RULES`, `DetectionService.detect_ml_anomaly`): IsolationForest on per-IP 10-min window features, trained in memory at startup and every `ANOMALY_RETRAIN_MINUTES` by `retrain_loop` (`main.py` lifespan), excludes already-alerted IPs from training, inert below `ANOMALY_MIN_TRAINING_WINDOWS`, fail-open. Alert evidence carries `anomaly_score` and `factors`. Deps pinned in `requirements.txt`. Tests: `test_anomaly.py`.
   12. CI job `stack` runs `scripts/ci_stack_test.sh` (real PostgreSQL + Nginx + smoke + rate limit + retention). Run locally after `docker compose -f docker-compose.prod.yml down` (fixed container names).
 
 ## 25. Recipes for common tasks

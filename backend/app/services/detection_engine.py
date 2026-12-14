@@ -161,6 +161,7 @@ RULES = (
     DetectionRule("failed_then_success", "failed_then_success", "detect_failed_then_success", "failed_success"),
     DetectionRule("credential_stuffing", "credential_stuffing", "detect_credential_stuffing", "credential_stuffing"),
     DetectionRule("low_and_slow", "low_and_slow", "detect_low_and_slow", "low_and_slow"),
+    DetectionRule("ml_anomaly", "ml_anomaly", "detect_ml_anomaly", "ml_anomaly"),
 )
 
 
