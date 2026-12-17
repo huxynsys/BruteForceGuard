@@ -43,3 +43,7 @@ backend/*.txt
 # database backups
 backups/
 archive/
+# Throwaway files from local validation runs
+.env.prod.validation
+.env.bak*
+ci-archive/

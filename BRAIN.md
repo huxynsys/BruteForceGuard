@@ -288,8 +288,7 @@ BruteForceGuard/
 ├── detection-rules/*.yaml       DOCUMENTATION ONLY — engine never loads them
 ├── docs/                        phase-5/7/8/9 references + performance/
 ├── nginx/                       Dockerfile (Node 22 build → nginx:1.27) + nginx.conf
-├── tests/phase3, tests/phase4   legacy standalone detector suites (superseded)
-└── stale scratch files          git_status.txt, vitest_out.txt
+└── (the empty legacy tests/phase3, tests/phase4 and the stray scratch files were removed)
 ```
 
 **Services directory detail** (`backend/app/services/`):
