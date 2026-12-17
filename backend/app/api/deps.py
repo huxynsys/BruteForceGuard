@@ -34,8 +34,9 @@ from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.db.database import get_db
+from app.models.protected_system import ProtectedSystem
 from app.models.user import ROLE_ADMIN, AuthSession, User
-from app.services import auth_service
+from app.services import auth_service, protected_system_service
 from app.services.audit_service import AuditService, client_ip
 
 #: Roles understood by the authorization layer.
@@ -200,29 +201,36 @@ def require_reader(
 def require_ingest(
     authorization: str | None = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db),
-) -> None:
+) -> ProtectedSystem | None:
     """Guard ``POST /api/v1/events/``.
 
-    With no ``INGEST_API_TOKENS`` configured ingest stays open (local demo,
-    existing collectors).  Once tokens are configured, the caller needs one of
-    them (collectors, seeder) or a live login session.  Tokens are compared
-    in constant time.  Rejections are not written to the audit log, so an
-    unauthenticated flood cannot fill it.
+    Accepted credentials: a per-system token (``bfg_...``, returns the
+    :class:`ProtectedSystem` so the caller can bind the event to it), one of
+    ``INGEST_API_TOKENS``, or a live login session.  Ingest stays open only
+    when no static token is configured *and* no protected system was ever registered
+    (local demo, existing collectors).  Static tokens are compared in constant
+    time and system tokens by hash.  Rejections are not written to the audit
+    log, so an unauthenticated flood cannot fill it.
     """
-    tokens = settings.ingest_api_token_list
-    if not tokens:
-        return
     token = bearer_token(authorization)
     if token is not None:
+        system = protected_system_service.authenticate_token(db, token)
+        if system is not None:
+            return system
+    tokens = settings.ingest_api_token_list
+    if not tokens and not protected_system_service.has_systems(db):
+        return None
+    if token is not None:
         if any(hmac.compare_digest(token.encode(), allowed.encode()) for allowed in tokens):
-            return
+            return None
         if _session_principal(db, token) is not None:
-            return
+            return None
     raise HTTPException(
         status_code=401,
         detail="Authentication required to submit events",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
 
 # ---------------------------------------------------------------------------
 # require_admin: admin role only

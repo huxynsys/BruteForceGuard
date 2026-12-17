@@ -23,6 +23,8 @@ from app.api.health import router as health_router  # Phase 9.6
 from app.api.intelligence import router as intelligence_router  # Phase 7
 from app.api.audit import router as audit_router  # Security audit log
 from app.api.config import router as config_router  # Runtime configuration
+from app.api.systems import router as systems_router  # Protected systems (admin)
+from app.api.feed import router as feed_router  # Blocklist feed + check
 from app.api.live import router as live_router  # Live change feed (delta polling)
 from app.core.config import settings
 from app.core.logging import configure_logging
@@ -34,6 +36,7 @@ from app.models.threat_indicator import ThreatIndicator
 from app.models.audit_log import SecurityAuditLog  # noqa: F401 (register table)
 from app.models.user import AuthSession, User  # noqa: F401 (register tables)
 from app.models.system_config import SystemConfig  # noqa: F401 (register table)
+from app.models.protected_system import ProtectedSystem  # noqa: F401 (register table)
 
 configure_logging()
 
@@ -200,5 +203,7 @@ app.include_router(dashboard_router)  # Phase 6
 app.include_router(intelligence_router)  # Phase 7
 app.include_router(audit_router)  # Security audit log (read-only)
 app.include_router(config_router)  # Runtime detection configuration
+app.include_router(systems_router)  # Protected systems (admin only)
+app.include_router(feed_router)  # Blocklist feed + check for firewalls/proxies
 app.include_router(live_router)  # Live change feed (near-real-time deltas)
 app.include_router(blacklist_router, prefix="/api/v1")

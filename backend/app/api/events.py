@@ -4,6 +4,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.services.notification_service import notify_alert
+from app.models.protected_system import ProtectedSystem
+from app.services import protected_system_service
 from app.api.deps import Principal, require_reader, require_ingest
 from app.core.metrics import system_metrics
 from app.db.database import get_db
@@ -34,9 +36,23 @@ router = APIRouter(
 def create_event(
     event_data: AuthEventCreate,
     db: Session = Depends(get_db),
-    _: None = Depends(require_ingest),
+    system: ProtectedSystem | None = Depends(require_ingest),
 ):
     """Create an authentication event and run detection."""
+    if system is not None:
+        # A system token may only report for its own system.
+        if event_data.source != system.name:
+            raise HTTPException(
+                status_code=403,
+                detail=f"This token may only send events with source '{system.name}'",
+            )
+        updates = {}
+        if not event_data.service:
+            updates["service"] = system.service
+        if not event_data.hostname:
+            updates["hostname"] = system.domain
+        if updates:
+            event_data = event_data.model_copy(update=updates)
 
     # 1. Initialize event service
     event_service = EventService(db)
@@ -47,6 +63,8 @@ def create_event(
     # The event is durable — meter it before detection runs, so ingestion is
     # counted even when every detector subsequently fails.
     system_metrics.increment_events_processed()
+    if system is not None:
+        protected_system_service.record_event(db, system.id)
 
     logger.info(
         "Authentication event accepted: id=%s result=%s service=%r username=%r source_ip=%s",

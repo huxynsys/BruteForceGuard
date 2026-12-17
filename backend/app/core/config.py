@@ -148,6 +148,10 @@ class Settings(BaseSettings):
     # Comma-separated.  Empty = ingest stays open (fine on localhost); set it
     # for any host reachable by others, or anyone can inject fake events.
     ingest_api_tokens: str = ""
+    # Comma-separated parent domains an admin may register as a protected
+    # system (``example.com`` also allows ``app.example.com``).  Empty = any
+    # domain.  Set it so an admin can only onboard domains the organisation owns.
+    protected_domain_allowlist: str = ""
     # First-run bootstrap administrator.  Created at startup when the password
     # is non-empty and the username does not exist yet; never overwritten
     # afterwards (rotate via PATCH /api/v1/users/{id}).  Empty = disabled.
@@ -358,6 +362,14 @@ class Settings(BaseSettings):
             token.strip()
             for token in self.ingest_api_tokens.split(",")
             if token.strip()
+        ]
+
+    @property
+    def protected_domain_allowlist_list(self) -> list[str]:
+        return [
+            item.strip().lower().strip(".")
+            for item in self.protected_domain_allowlist.split(",")
+            if item.strip().strip(".")
         ]
 
     @property

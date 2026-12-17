@@ -69,6 +69,12 @@ class AuditAction(str, Enum):
     # the profile was reset, never the profile contents themselves.
     SETTINGS_CHANGE = "settings.change"
 
+    # Protected systems (POST/DELETE /api/v1/systems/).  The detail carries
+    # the system name and domain only, never the token.
+    SYSTEM_CREATE = "system.create"
+    SYSTEM_ROTATE = "system.rotate_token"
+    SYSTEM_REVOKE = "system.revoke"
+
     # Scheduled data retention (``app.services.retention_service``): old events
     # and closed alerts are archived to CSV and removed.  The detail carries the
     # counts and archive file names only, never row contents.

@@ -37,6 +37,7 @@ import app.models.threat_indicator  # noqa: F401
 import app.models.audit_log  # noqa: F401  (SecurityAuditLog)
 import app.models.user  # noqa: F401  (User + AuthSession)
 import app.models.system_config  # noqa: F401  (SystemConfig)
+import app.models.protected_system  # noqa: F401  (ProtectedSystem)
 
 from app.core.config import settings
 
