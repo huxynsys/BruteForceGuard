@@ -10,6 +10,7 @@ export const GO_TO: Record<string, { path: string; label: string }> = {
   s: { path: '/sessions', label: 'Attack Sessions' },
   i: { path: '/ip-management', label: 'IP Management' },
   n: { path: '/analytics', label: 'Analytics' },
+  p: { path: '/systems', label: 'Protected Systems' },
   u: { path: '/audit', label: 'Audit Log' },
   h: { path: '/status', label: 'System Status' },
   c: { path: '/settings', label: 'Settings' },

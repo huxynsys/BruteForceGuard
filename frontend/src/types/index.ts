@@ -383,6 +383,9 @@ export type AuditAction =
   | 'auth.logout'
   | 'settings.change'
   | 'role.change'
+  | 'system.create'
+  | 'system.rotate_token'
+  | 'system.revoke'
 
 /** Outcome recorded for one audit entry. */
 export type AuditResult = 'success' | 'failure' | 'denied'

@@ -13,6 +13,7 @@ import AuditLog from './pages/AuditLog'
 import SystemStatus from './pages/SystemStatus'
 import Login from './pages/Login'
 import Help from './pages/Help'
+import ProtectedSystems from './pages/ProtectedSystems'
 import AuthGate from './components/layout/AuthGate'
 
 export default function App() {
@@ -30,6 +31,7 @@ export default function App() {
             <Route path="/sessions/:id" element={<SessionDetailPage />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/ip-management" element={<IPManagementPage />} />
+            <Route path="/systems" element={<ProtectedSystems />} />
             <Route path="/audit" element={<AuditLog />} />
             <Route path="/status" element={<SystemStatus />} />
             <Route path="/help" element={<Help />} />

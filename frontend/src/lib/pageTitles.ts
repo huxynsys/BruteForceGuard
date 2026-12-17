@@ -10,6 +10,7 @@ const PAGE_TITLES: Record<string, PageTitle> = {
   '/sessions': { title: 'Attack Sessions', subtitle: 'Correlated attack activity' },
   '/ip-management': { title: 'IP Management', subtitle: 'Blocklist and whitelist controls' },
   '/analytics': { title: 'Analytics', subtitle: 'Visual threat analysis' },
+  '/systems': { title: 'Protected Systems', subtitle: 'Connect and manage the systems and domains you monitor' },
   '/audit': { title: 'Security Audit Log', subtitle: 'Immutable trail of security-sensitive actions' },
   '/status': { title: 'System Status', subtitle: 'Subsystem health and operational metrics' },
   '/settings': { title: 'Settings', subtitle: 'Dashboard configuration' },

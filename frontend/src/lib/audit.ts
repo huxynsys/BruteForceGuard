@@ -21,6 +21,9 @@ export const AUDIT_ACTIONS: AuditAction[] = [
   'auth.logout',
   'settings.change',
   'role.change',
+  'system.create',
+  'system.rotate_token',
+  'system.revoke',
 ]
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
@@ -34,6 +37,9 @@ const AUDIT_ACTION_LABELS: Record<string, string> = {
   'auth.logout': 'Logout',
   'settings.change': 'Settings change',
   'role.change': 'Role change',
+  'system.create': 'System added',
+  'system.rotate_token': 'System token rotated',
+  'system.revoke': 'System revoked',
 }
 
 /** Human label for an action code (falls back to the raw code). */

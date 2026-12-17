@@ -12,12 +12,14 @@ import {
   Shield,
   History,
   CircleHelp,
+  Server,
 } from 'lucide-react'
 import Topbar from './Topbar'
 import { liveConnection } from '../../lib/liveConnection'
 import { pageTitleFor } from '../../lib/pageTitles'
 import { createShortcutHandler } from '../../lib/shortcuts'
 import ShortcutsDialog from './ShortcutsDialog'
+import { getRole } from '../../lib/session'
 
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -89,6 +91,17 @@ export default function Layout() {
 
         <div className="nav-group-label">Workspace</div>
 
+        {getRole() === 'admin' && (
+          <NavLink
+            to="/systems"
+            className={({ isActive }) =>
+              `nav-link${isActive ? ' active' : ''}`
+            }
+          >
+            <Server size={17} aria-hidden="true" />
+            Protected Systems
+          </NavLink>
+        )}
         <NavLink
           to="/audit"
           className={({ isActive }) =>
