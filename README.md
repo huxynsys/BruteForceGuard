@@ -275,6 +275,28 @@ Press `?` anywhere for the list. They are off while you type in a field.
 
 Any system that can make an HTTPS request can be monitored: a web app, an API, an SSH server, a VPN, a database login, a desktop app. The idea is always the same: **report each login attempt to BruteForceGuard as it happens.**
 
+### Easiest way: register the system in the dashboard
+Only an **admin** can connect a system or domain. Analysts see an "Admin access required" message, and the API answers `403`.
+1. Sign in as an admin and open **Protected Systems**.
+2. Enter a **name** (this is the `source` your events carry), the **domain** or subdomain (for example `shop.example.com`) and the login type. The server rejects URLs, paths, ports and wildcards.
+3. Copy the token. It is shown **once**; lose it and you rotate it. Only its hash is stored.
+4. Open **Setup steps** for copy-paste commands (curl test, Python client, log agent, firewall feed).
+
+Rules the server enforces:
+- A system's token only works for events whose `source` equals that system's name, so one leaked token cannot report as another system.
+- Set `PROTECTED_DOMAIN_ALLOWLIST=example.com,corp.example.org` in `.env` so admins can only register those domains and their subdomains. Empty means any domain.
+- Once any system is registered, event ingest is never open to anonymous callers again, even if every system is later revoked.
+- Registering, rotating and revoking are written to the Audit Log (without the token). **Rotate token** replaces the token and re-activates a revoked system; **Revoke** stops it at once.
+- The **Last event** column shows whether events are arriving.
+
+The static `INGEST_API_TOKENS` in the steps below still work, and production mode still requires at least one.
+
+**Log agent.** `collectors/agent/bfg_agent.py` follows `auth.log` (`ssh`) or an nginx/Apache access log (`web --login-path /login`). It uses only the standard library, remembers where it stopped, survives log rotation and retries during outages. A systemd unit is in `collectors/agent/bfg-agent.service`.
+
+**Your own app.** Copy `collectors/agent/bfg_client.py`. `client_ip()` reads `X-Forwarded-For` / `CF-Connecting-IP` only when the direct peer is a proxy you list.
+
+**Enforcing blocks.** `GET /api/v1/feed/blocklist?format=text|json|nginx` returns the blocklist as CIDR, and `GET /api/v1/feed/check?ip=` answers `200` or `403` (usable with nginx `auth_request`). Both accept a system token or a signed-in user. Ranges are converted to CIDR; region entries are skipped.
+
 ### Step 1: Prepare three things
 
 1. **The URL** of your BruteForceGuard (for example `https://bfg.example.com`). The system you protect must be able to reach it. See [reaching it](#reaching-bruteforceguard-from-your-system).
@@ -481,7 +503,7 @@ Detection and blocking are only as good as `source_ip`. Behind a reverse proxy o
 
 ### Acting on what it finds
 
-BruteForceGuard **detects, explains and records**. Blocking an address in the dashboard stops that address using BruteForceGuard's own API, and the entry is stored in the blocklist, but it does **not** push a rule to your web server or firewall. To enforce a block on the system you protect, copy blocked addresses into your own firewall, WAF or reverse proxy. An admin session can read the list:
+BruteForceGuard **detects, explains and records**. Blocking an address in the dashboard stops that address using BruteForceGuard's own API, and the entry is stored in the blocklist, but it does **not** push a rule to your web server or firewall. To enforce a block on the system you protect, pull the feed (`/api/v1/feed/blocklist?format=nginx`) into your firewall, WAF or reverse proxy. An admin session can read the list:
 
 ```bash
 TOKEN=$(curl -s -X POST "$BFG_URL/api/v1/auth/login" -H "Content-Type: application/json" \
@@ -680,7 +702,7 @@ Measured against PostgreSQL 17 with 1.5 million events, where one attacking addr
 
 ## 17. Limitations and roadmap
 
-- **Blocking is not enforced on your systems.** It is stored in BruteForceGuard and applied to its own API. Pushing blocks to a firewall, WAF or web server is left to you. A feed endpoint for that is not built.
+- **Blocking is not enforced on your systems.** It is stored in BruteForceGuard and applied to its own API. Pushing blocks to a firewall, WAF or web server is left to you. The feed and check endpoints are there to pull from, but nothing pushes.
 - **The ML detector is unvalidated on real attacks.** Only synthetic results exist.
 - **Region blocking is a placeholder.** `REGION` entries exist, but there is no geolocation source behind them. Single addresses and ranges work.
 - **No built-in HTTPS.** Terminate TLS in front of it.
@@ -690,7 +712,7 @@ Measured against PostgreSQL 17 with 1.5 million events, where one attacking addr
 - **No central log storage.** Logs rotate locally.
 - **The bundled collectors are examples.** The Linux one replays a sample file; use the SSH tail script in section 9 for a live feed.
 
-Ideas not built yet: a blocklist feed for firewalls, a live log-shipper daemon, a view for the ML "why" details, a local language model to draft alert explanations.
+Ideas not built yet: a view for the ML "why" details, a local language model to draft alert explanations.
 
 ## 18. Troubleshooting and FAQ
 

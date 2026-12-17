@@ -11,6 +11,8 @@ reporting to your own application, use the recipes in the main README, section
 | `linux/collect_and_send.py` | Demo: parses the bundled `sample_logs/auth.log` and sends it. It does not follow a live log. |
 | `windows/security_parser.py` | `normalize_windows_event` converts a Windows Security log record (as a dict) into an event. |
 | `json/json_collector.py` | `normalize_json_event` / `load_json_file` convert JSON records (for example `sample_logs/events.json`). |
+| `agent/bfg_agent.py` | Live daemon: follows an sshd or nginx/Apache log, remembers its position, retries during outages. Standard library only. |
+| `agent/bfg_client.py` | One-file client for your own app, with a safe `client_ip()` helper. |
 | `common/` | `NormalizedAuthEvent` (the event shape), `send_event` (HTTP sender) and `send_events` (batch runner). |
 | `sample_logs/` | Fake logs for trying the parsers. |
 
