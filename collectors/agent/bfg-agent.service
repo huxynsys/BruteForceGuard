@@ -1,0 +1,18 @@
+# /etc/systemd/system/bfg-agent.service
+# Put BFG_URL, BFG_TOKEN and BFG_SOURCE in /etc/bfg-agent.env (chmod 600).
+[Unit]
+Description=BruteForceGuard log agent
+After=network-online.target
+
+[Service]
+EnvironmentFile=/etc/bfg-agent.env
+ExecStart=/usr/bin/python3 /opt/bfg/bfg_agent.py ssh /var/log/auth.log --state /var/lib/bfg/ssh.state
+Restart=always
+RestartSec=5
+# adm group can read /var/log/auth.log on Debian/Ubuntu
+User=nobody
+Group=adm
+StateDirectory=bfg
+
+[Install]
+WantedBy=multi-user.target
