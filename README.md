@@ -726,6 +726,10 @@ Ideas not built yet: a blocklist feed for firewalls, a live log-shipper daemon, 
 | [`.kiro/steering/design.md`](.kiro/steering/design.md) | UI design rules and the usability principles applied |
 | [`.env.example`](.env.example) | Every setting, with comments |
 
+## License
+
+Released under the [MIT License](LICENSE). It is provided as is, without warranty.
+
 ---
 
 *BruteForceGuard is a defensive security tool. Use it only on systems and logs you are authorised to monitor.*
