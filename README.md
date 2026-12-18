@@ -273,134 +273,204 @@ Press `?` anywhere for the list. They are off while you type in a field.
 
 ## 9. Connect a system you want to protect
 
-Any system that can make an HTTPS request can be monitored: a web app, an API, an SSH server, a VPN, a database login, a desktop app. The idea is always the same: **report each login attempt to BruteForceGuard as it happens.**
+BruteForceGuard watches **login attempts**. Your web app, API, SSH server or any other system tells it about each attempt (who tried, from which IP address, success or failure). It does the rest: detection, risk score, alerts. You do not install anything inside BruteForceGuard, and it never needs your passwords or your users' data.
 
-### Easiest way: register the system in the dashboard
-Only an **admin** can connect a system or domain. Analysts see an "Admin access required" message, and the API answers `403`.
-1. Sign in as an admin and open **Protected Systems**.
-2. Enter a **name** (this is the `source` your events carry), the **domain** or subdomain (for example `shop.example.com`) and the login type. The server rejects URLs, paths, ports and wildcards.
-3. Copy the token. It is shown **once**; lose it and you rotate it. Only its hash is stored.
-4. Open **Setup steps** for copy-paste commands (curl test, Python client, log agent, firewall feed).
+```
+ your system ──(1) one small HTTPS request per login attempt──▶ BruteForceGuard ──▶ alerts, risk score
+ (web app, SSH, API...)                                              │
+        ▲                                                            │
+        └────────(2) optional: pull the list of blocked IPs ◀────────┘
+```
 
-Rules the server enforces:
-- A system's token only works for events whose `source` equals that system's name, so one leaked token cannot report as another system.
-- Set `PROTECTED_DOMAIN_ALLOWLIST=example.com,corp.example.org` in `.env` so admins can only register those domains and their subdomains. Empty means any domain.
-- Once any system is registered, event ingest is never open to anonymous callers again, even if every system is later revoked.
-- Registering, rotating and revoking are written to the Audit Log (without the token). **Rotate token** replaces the token and re-activates a revoked system; **Revoke** stops it at once.
-- The **Last event** column shows whether events are arriving.
+**Time needed:** about 10 minutes for the first system, 5 minutes for each one after that.
 
-The static `INGEST_API_TOKENS` in the steps below still work, and production mode still requires at least one.
+### The short version
 
-**Log agent.** `collectors/agent/bfg_agent.py` follows `auth.log` (`ssh`) or an nginx/Apache access log (`web --login-path /login`). It uses only the standard library, remembers where it stopped, survives log rotation and retries during outages. A systemd unit is in `collectors/agent/bfg-agent.service`.
+1. Sign in as an admin and open **Protected Systems**. Add the system and **copy the token** (shown once).
+2. Pick one way to send events: the **log agent** (SSH servers, website logs), the **client file** or a **code snippet** (your own app).
+3. Set three values on the monitored system: `BFG_URL`, `BFG_TOKEN`, `BFG_SOURCE`.
+4. Trigger a failed login. The **Last event** column on Protected Systems changes from "Nothing received yet" to a time.
+5. Optional: pull the blocklist into your firewall or nginx so blocks are enforced.
 
-**Your own app.** Copy `collectors/agent/bfg_client.py`. `client_ip()` reads `X-Forwarded-For` / `CF-Connecting-IP` only when the direct peer is a proxy you list.
+The rest of this section explains each step.
 
-**Enforcing blocks.** `GET /api/v1/feed/blocklist?format=text|json|nginx` returns the blocklist as CIDR, and `GET /api/v1/feed/check?ip=` answers `200` or `403` (usable with nginx `auth_request`). Both accept a system token or a signed-in user. Ranges are converted to CIDR; region entries are skipped.
+### Before you start
 
-### Step 1: Prepare three things
+| You need | Why |
+|---|---|
+| A BruteForceGuard that is running (section 7) | It receives the events. |
+| An **admin** account | Only admins can connect systems. Analysts see "Admin access required" and the API answers `403`. This stops an ordinary user from pointing BruteForceGuard at systems or domains they do not own. |
+| The system's **public address** (for example `shop.example.com`) and what kind of login it has | You enter them in step 1. |
+| Network access from the system to BruteForceGuard | See [reaching BruteForceGuard](#reaching-bruteforceguard-from-your-system). |
+| Permission to change the monitored system | You will add an agent or a few lines of code. |
 
-1. **The URL** of your BruteForceGuard (for example `https://bfg.example.com`). The system you protect must be able to reach it. See [reaching it](#reaching-bruteforceguard-from-your-system).
-2. **An ingest token.** Generate one and put it in `.env` on the BruteForceGuard host, then restart the backend:
-   ```bash
-   openssl rand -hex 32
-   # .env:  INGEST_API_TOKENS=<token>          (several allowed, comma-separated: one per system)
-   docker compose -f docker-compose.prod.yml up -d --force-recreate backend
-   ```
-   Give each monitored system its own token, so you can revoke one without touching the others.
-3. **A `service` name** for each kind of login, because thresholds depend on it:
+### Step 1: Register the system
 
-   | Your login is | Use `service` | Failures that trigger single-account alert (default) |
+1. Sign in as an admin and open **Protected Systems** in the sidebar (or press `g` then `p`).
+2. Fill in the form:
+
+   | Field | What to enter | Rules |
    |---|---|---|
-   | SSH | `ssh` | 5 |
-   | RDP or Windows logon | `rdp` | 5 |
-   | Website login form | `web` | 10 |
-   | API / token endpoint | `api` | 20 |
-   | Anything else | any text (uses the SSH defaults) | 5 |
+   | **Name** | A short label, for example `shop` or `web01`. This is the `source` of every event the system sends. | 1-50 characters: letters, digits, `.`, `_`, `-`. Must be unique. |
+   | **Domain** | The domain, subdomain or host name you protect, for example `shop.example.com`. | Host name only. No `https://`, path, port or `*` wildcard. Saved in lower case. Must be unique. |
+   | **Login type** | `web` (login form), `api` (token endpoint), `ssh`, `rdp` or `other`. | Decides the detection thresholds, see below. |
 
-### Step 2: Send an event for every login attempt
+3. Click **Add system**. The page shows the **token** (it starts with `bfg_`).
+4. **Copy the token now and store it in your password manager.** It is shown only once. BruteForceGuard keeps only a hash, so nobody (including you) can read it again. If you lose it, use **Rotate token**.
+5. Click **Setup steps** next to the system any time to get copy-paste commands with your address and name filled in.
 
-Send one event for **each** attempt, both failures and successes. Successes matter: the "failed then success" detector (a possible takeover) needs them.
+**Pick the login type carefully.** Detection thresholds depend on it:
 
-`POST <URL>/api/v1/events/` with header `Authorization: Bearer <token>` and a JSON body:
-
-| Field | Required | Notes |
+| Your login is | Login type | Failures that trigger the single-account alert (default) |
 |---|---|---|
-| `timestamp` | yes | When the attempt happened. ISO 8601 with a time zone, for example `2026-12-10T14:05:00Z`. Use UTC. |
-| `source` | yes | A label for your system, 1-50 characters (`myapp`, `vpn`, `web01`). |
-| `source_ip` | yes | The **client's real** IP address (IPv4 or IPv6). |
-| `result` | yes | `success` or `failure`. |
-| `username` | no | The account tried, up to 255 characters. Send it even if the account does not exist. |
-| `service` | no, but set it | See the table above. |
-| `port` | no | 1-65535. |
-| `hostname` | no | The host that handled the login. |
-| `destination_ip` | no | The server address. |
-| `user_agent` | no | Browser or client string. |
-| `event_id` | no | Your own reference, up to 100 characters. |
-| `raw_event` | no | Any JSON object (for example the original log record). Kept, not analysed. |
+| SSH | `ssh` | 5 |
+| RDP or Windows logon | `rdp` | 5 |
+| Website login form | `web` | 10 |
+| API / token endpoint | `api` | 20 |
+| Anything else | `other` (uses the SSH defaults) | 5 |
 
-Unknown fields are rejected with `422`. **Never send passwords.**
+An admin can change the numbers in **Settings**.
 
-Test it first with curl:
+**What the server enforces for you:**
+
+- Only admins can add, rotate or revoke a system.
+- **One token per system, tied to its name.** A token is accepted only for events whose `source` equals that system's name. If a token leaks, it cannot be used to report as another system.
+- **Allowed domains.** Set `PROTECTED_DOMAIN_ALLOWLIST=example.com,corp.example.org` in `.env` and admins can only register those domains and their subdomains (`app.example.com` is allowed, `badexample.com` is not). Leave it empty to allow any domain. Set it in production, so an admin can only onboard domains your organization owns.
+- **Ingest is never open again.** As soon as one system is registered, events from callers without a valid token are refused, even if every system is revoked later.
+- Adding, rotating and revoking are written to the **Audit Log** (never the token).
+- If an event leaves out `service` or `hostname`, the system's login type and domain are filled in.
+
+**Scripting it instead of clicking:**
 
 ```bash
-curl -i -X POST https://bfg.example.com/api/v1/events/ \
-  -H "Authorization: Bearer $BFG_INGEST_TOKEN" \
+BFG_URL=https://bfg.example.com
+TOKEN=$(curl -s -X POST "$BFG_URL/api/v1/auth/login" -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"<password>"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+curl -s -X POST "$BFG_URL/api/v1/systems/" -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"timestamp":"2026-12-10T14:05:00Z","source":"myapp","source_ip":"203.0.113.50",
-       "username":"alice","result":"failure","service":"web"}'
+  -d '{"name":"shop","domain":"shop.example.com","service":"web"}'
+# The response contains "token": "bfg_..." (shown once)
 ```
 
-`200` with the stored event means it worked. It now appears under **Events** in the dashboard.
+### Step 2: Choose how to send events
 
-### Step 3: Add it to your login code
+| Your system | Best method | Section |
+|---|---|---|
+| **Linux server with SSH** | Log agent, `ssh` mode | [A](#a-ssh-server-log-agent) |
+| **Website behind nginx or Apache** where you cannot change the code | Log agent, `web` mode | [B](#b-website-log-agent-nginx-or-apache) |
+| **Your own app in Python** (Django, Flask, FastAPI, scripts) | Client file | [C](#c-your-own-app-in-python) |
+| **Your own app in Node.js** (Express and others) | Code snippet | [D](#d-your-own-app-in-nodejs) |
+| **PHP or WordPress** | Code snippet | [E](#e-php-and-wordpress) |
+| **Anything else** (Java, Go, C#, Ruby, a router, Windows/RDP, a shell script) | Plain HTTP request | [F](#f-any-other-language-device-or-windows) |
 
-Four rules apply to every integration:
+Reporting **from your app's login code** (C, D, E) gives the best detection, because the app knows the username and whether the password was right. A log agent (A, B) is the fastest to set up and needs no code change.
 
-1. **Send in the background with a short timeout and ignore errors.** A monitoring outage must never block your users from logging in.
-2. **Send from your server, never from browser JavaScript.** The token would be visible to everyone.
-3. **Send the visitor's real IP** (see [the real IP](#get-the-real-client-ip-right)).
-4. **Retry later, or drop, on `429`.** One address may send 20 events per second (burst 100, 10 in flight).
+All methods use the same three settings:
 
-#### Python (any framework: Django, Flask, FastAPI, scripts)
+| Setting | Value |
+|---|---|
+| `BFG_URL` | The address of BruteForceGuard, for example `https://bfg.example.com` |
+| `BFG_TOKEN` | The token from step 1 |
+| `BFG_SOURCE` | The **name** you gave the system in step 1 (exactly) |
+
+Keep the token in an environment variable or a root-only file. Never put it in source code, a Git repository, or browser JavaScript.
+
+#### A. SSH server (log agent)
+
+The agent `collectors/agent/bfg_agent.py` follows the SSH log and reports every password and key attempt. It needs only Python 3 (tested with 3.14), has no dependencies, remembers where it stopped, survives log rotation, and retries while BruteForceGuard is unreachable. On the first run it starts at the **end** of the log, so old history is not replayed.
+
+On the SSH server (Debian or Ubuntu; log file `/var/log/auth.log`):
+
+```bash
+# 1. Get the files from this repository
+sudo mkdir -p /opt/bfg
+sudo cp collectors/agent/bfg_agent.py /opt/bfg/
+sudo cp collectors/agent/bfg-agent.service /etc/systemd/system/
+
+# 2. Put the three settings in a file only root can read
+sudo tee /etc/bfg-agent.env > /dev/null <<'EOF'
+BFG_URL=https://bfg.example.com
+BFG_TOKEN=bfg_paste_your_token_here
+BFG_SOURCE=web01
+EOF
+sudo chmod 600 /etc/bfg-agent.env
+
+# 3. Start it
+sudo systemctl daemon-reload
+sudo systemctl enable --now bfg-agent
+sudo journalctl -u bfg-agent -f      # should say: following /var/log/auth.log as 'web01'
+```
+
+The service runs as `nobody` in the `adm` group, which can read `/var/log/auth.log` on Debian and Ubuntu. **On Red Hat, Rocky, Alma or Fedora** the log is `/var/log/secure`, which only root can read: edit `/etc/systemd/system/bfg-agent.service`, change the log path in `ExecStart`, and set `User=root` and remove the `Group=adm` line.
+
+Without systemd (for a quick test), run it in the foreground:
+
+```bash
+export BFG_URL=https://bfg.example.com BFG_TOKEN=bfg_... BFG_SOURCE=web01
+python3 /opt/bfg/bfg_agent.py ssh /var/log/auth.log
+```
+
+#### B. Website log agent (nginx or Apache)
+
+Use this when you cannot change the application. The same agent reads the web server's access log and treats every `POST` to your login path as a login attempt:
+
+```bash
+python3 /opt/bfg/bfg_agent.py web /var/log/nginx/access.log --login-path /login
+```
+
+Install it as a service like in A, and change the `ExecStart` line of the unit file. How the agent decides:
+
+| Response to `POST /login` | Reported as |
+|---|---|
+| `401`, `403`, `422` | failure |
+| `200`, when you add `--ok-is-failure` (for apps that show the form again after a wrong password) | failure |
+| `2xx` or `3xx` (a redirect after login) | success |
+| Other `4xx`, any `5xx`, other paths, other methods | ignored |
+
+Limits you should know:
+
+- Access logs do **not** contain the username, so detections that compare accounts (spraying, distributed, failed-then-success) cannot tell accounts apart. Reporting from your app code (C, D, E) is better when you can.
+- The log must be in the standard **combined** format.
+- The address in the log is the address the web server saw. If another proxy or CDN sits in front, fix that first, see [the real client IP](#get-the-real-client-ip-right).
+- The user running the agent must be able to read the log file (on Debian and Ubuntu, nginx logs are readable by the `adm` group).
+
+#### C. Your own app in Python
+
+Copy `collectors/agent/bfg_client.py` into your project. It uses only the standard library. Set `BFG_URL`, `BFG_TOKEN` and `BFG_SOURCE` in the app's environment, then call it where you check the password. Example for Flask (the same idea works in Django or FastAPI):
 
 ```python
-import json, os, threading, urllib.request
-from datetime import datetime, timezone
+import threading
+from flask import request
+from bfg_client import BFGClient, client_ip
 
-BFG_URL = os.environ["BFG_URL"].rstrip("/") + "/api/v1/events/"
-BFG_TOKEN = os.environ["BFG_INGEST_TOKEN"]
+bfg = BFGClient()                      # reads BFG_URL, BFG_TOKEN, BFG_SOURCE
+TRUSTED_PROXIES = {"10.0.0.5"}         # your reverse proxy / load balancer; empty set if none
 
-def report_login(ip, username, ok, service="web"):
-    """Tell BruteForceGuard about one login attempt, without ever slowing the login."""
-    event = {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "source": "myapp",
-        "source_ip": ip,
-        "username": str(username)[:255],
-        "result": "success" if ok else "failure",
-        "service": service,
-    }
-
-    def send():
-        request = urllib.request.Request(
-            BFG_URL, data=json.dumps(event).encode(), method="POST",
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {BFG_TOKEN}"},
-        )
-        try:
-            urllib.request.urlopen(request, timeout=3).read()
-        except Exception:
-            pass  # monitoring must never break logins
-
-    threading.Thread(target=send, daemon=True).start()
+@app.post("/login")
+def login():
+    username = request.form["username"]
+    ok = check_password(username, request.form["password"])
+    ip = client_ip(request.remote_addr, request.headers, TRUSTED_PROXIES)
+    # Background thread: a slow or unreachable BruteForceGuard never delays the login.
+    threading.Thread(
+        target=bfg.report,
+        kwargs=dict(source_ip=ip, username=username, success=ok,
+                    user_agent=request.headers.get("User-Agent")),
+        daemon=True,
+    ).start()
+    ...
 ```
 
-Call it where you check the password: `report_login(client_ip, username, password_ok)`.
+`report()` never raises. It returns `True` when the event was accepted. Always report **both** failures and successes: the "failed then success" detector (a possible takeover) needs the successes.
 
-#### Node.js / Express (Node 18 or newer)
+#### D. Your own app in Node.js
+
+Node 18 or newer (uses the built-in `fetch`):
 
 ```js
 const BFG_URL = process.env.BFG_URL.replace(/\/$/, "") + "/api/v1/events/";
-const BFG_TOKEN = process.env.BFG_INGEST_TOKEN;
+const BFG_TOKEN = process.env.BFG_TOKEN;
+const BFG_SOURCE = process.env.BFG_SOURCE;
 
 export function reportLogin({ ip, username, ok, service = "web" }) {
   fetch(BFG_URL, {
@@ -408,7 +478,7 @@ export function reportLogin({ ip, username, ok, service = "web" }) {
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${BFG_TOKEN}` },
     body: JSON.stringify({
       timestamp: new Date().toISOString(),
-      source: "myapp",
+      source: BFG_SOURCE,
       source_ip: ip,
       username: String(username).slice(0, 255),
       result: ok ? "success" : "failure",
@@ -419,66 +489,120 @@ export function reportLogin({ ip, username, ok, service = "web" }) {
 }
 ```
 
-In Express, call `reportLogin({ ip: req.ip, username: req.body.username, ok })` after the password check, and set `app.set("trust proxy", 1)` if a single reverse proxy sits in front of your app.
+In Express, call `reportLogin({ ip: req.ip, username: req.body.username, ok })` right after the password check. If a reverse proxy sits in front of your app, also set `app.set("trust proxy", 1)` (or the exact number of proxies), otherwise `req.ip` is the proxy's address.
 
-#### SSH servers (follow `auth.log`)
+#### E. PHP and WordPress
 
-This small script follows the SSH log and reports every password or key attempt. It needs only Python 3 and read access to the log (run it as root, or as a user in the `adm` group). On Red Hat-style systems the log is `/var/log/secure`.
+Plain PHP:
 
-```python
-#!/usr/bin/env python3
-"""Follow sshd's auth log and send each login attempt to BruteForceGuard."""
-import json, os, re, subprocess, sys, urllib.request
-from datetime import datetime, timezone
-
-URL = os.environ["BFG_URL"].rstrip("/") + "/api/v1/events/"
-TOKEN = os.environ["BFG_INGEST_TOKEN"]
-LOG = sys.argv[1] if len(sys.argv) > 1 else "/var/log/auth.log"
-HOST = os.uname().nodename
-
-LINE = re.compile(
-    r"sshd\[\d+\]: (?P<what>Failed|Accepted) "
-    r"(?:password|publickey|keyboard-interactive/pam) for "
-    r"(?:invalid user )?(?P<user>\S+) from (?P<ip>[0-9a-fA-F:.]+) port \d+"
-)
-
-def parse_line(line):
-    match = LINE.search(line)
-    if not match:
-        return None
-    return {
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "source": "sshd",
-        "source_ip": match["ip"],
-        "username": match["user"][:255],
-        "result": "failure" if match["what"] == "Failed" else "success",
-        "service": "ssh",
-        "hostname": HOST,
-    }
-
-def send(event):
-    request = urllib.request.Request(
-        URL, data=json.dumps(event).encode(), method="POST",
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {TOKEN}"},
-    )
-    try:
-        urllib.request.urlopen(request, timeout=5).read()
-    except Exception as exc:
-        print("send failed:", exc, file=sys.stderr)
-
-if __name__ == "__main__":
-    tail = subprocess.Popen(["tail", "-n0", "-F", LOG], stdout=subprocess.PIPE, text=True)
-    for line in tail.stdout:
-        event = parse_line(line)
-        if event:
-            send(event)
+```php
+function bfg_report(string $ip, string $username, bool $ok): void {
+    $context = stream_context_create(['http' => [
+        'method'  => 'POST',
+        'header'  => "Content-Type: application/json\r\nAuthorization: Bearer " . getenv('BFG_TOKEN') . "\r\n",
+        'content' => json_encode([
+            'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            'source'    => getenv('BFG_SOURCE'),
+            'source_ip' => $ip,
+            'username'  => substr($username, 0, 255),
+            'result'    => $ok ? 'success' : 'failure',
+            'service'   => 'web',
+        ]),
+        'timeout' => 3,
+        'ignore_errors' => true,
+    ]]);
+    @file_get_contents(rtrim(getenv('BFG_URL'), '/') . '/api/v1/events/', false, $context);
+}
 ```
 
-Save it as `bfg_ssh_tail.py`, then run it as a service (for example a systemd unit) with `BFG_URL` and `BFG_INGEST_TOKEN` in its environment.
+**WordPress.** Add this to a small plugin or your theme's `functions.php`, and define the three values in `wp-config.php` (`define('BFG_URL', '...'); define('BFG_TOKEN', '...'); define('BFG_SOURCE', '...');`):
 
-#### Any other language, device or log
+```php
+function bfg_wp_report($username, $ok) {
+    wp_remote_post(rtrim(BFG_URL, '/') . '/api/v1/events/', [
+        'blocking' => false,            // do not wait for the answer
+        'timeout'  => 3,
+        'headers'  => ['Content-Type' => 'application/json', 'Authorization' => 'Bearer ' . BFG_TOKEN],
+        'body'     => wp_json_encode([
+            'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
+            'source'    => BFG_SOURCE,
+            'source_ip' => $_SERVER['REMOTE_ADDR'],   // see "the real client IP" if you use a proxy or CDN
+            'username'  => substr((string) $username, 0, 255),
+            'result'    => $ok ? 'success' : 'failure',
+            'service'   => 'web',
+        ]),
+    ]);
+}
+add_action('wp_login_failed', function ($username) { bfg_wp_report($username, false); });
+add_action('wp_login',        function ($username) { bfg_wp_report($username, true); });
+```
 
-The contract is just the JSON above. In PHP, Java, Go, C#, Ruby, a shell script or a router that can call a webhook, make the same `POST`. The `collectors/` folder also has parsers for SSH logs (`linux/`), the Windows Security log (`windows/`) and JSON records (`json/`). Treat them as starting points: the bundled `collectors/linux/collect_and_send.py` replays a sample file and is a demo, not a daemon. Set `BFG_API_URL` (the full URL ending in `/api/v1/events/`) and `BFG_INGEST_TOKEN` for them.
+#### F. Any other language, device or Windows
+
+The whole contract is one HTTP request, so anything that can send it works:
+
+```bash
+curl -i -X POST "$BFG_URL/api/v1/events/" \
+  -H "Authorization: Bearer $BFG_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"timestamp":"2026-12-10T14:05:00Z","source":"shop","source_ip":"203.0.113.50",
+       "username":"alice","result":"failure","service":"web"}'
+```
+
+`200` with the stored event in the answer means it worked.
+
+For Windows or RDP, a PowerShell function you can call from your own scheduled task or script (BruteForceGuard does not ship a Windows event-log reader):
+
+```powershell
+function Send-Bfg($ip, $user, $ok) {
+  $body = @{
+    timestamp = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    source    = $env:BFG_SOURCE
+    source_ip = $ip
+    username  = $user
+    result    = $(if ($ok) { "success" } else { "failure" })
+    service   = "rdp"
+  } | ConvertTo-Json
+  Invoke-RestMethod -Method Post -Uri "$($env:BFG_URL.TrimEnd('/'))/api/v1/events/" `
+    -Headers @{ Authorization = "Bearer $env:BFG_TOKEN" } `
+    -ContentType "application/json" -Body $body -TimeoutSec 5
+}
+```
+
+**The event, field by field:**
+
+| Field | Required | Notes |
+|---|---|---|
+| `timestamp` | yes | When the attempt happened. ISO 8601 with a time zone, for example `2026-12-10T14:05:00Z`. Use UTC. |
+| `source` | yes | Must equal the **system name** from step 1 when you use that system's token. |
+| `source_ip` | yes | The **client's real** IP address (IPv4 or IPv6). |
+| `result` | yes | `success` or `failure`. |
+| `username` | no | The account tried, up to 255 characters. Send it even if the account does not exist. |
+| `service` | no | `web`, `api`, `ssh`, `rdp` or other. Filled in from the system's login type when left out. |
+| `port` | no | 1-65535. |
+| `hostname` | no | The host that handled the login. Filled in from the system's domain when left out. |
+| `destination_ip` | no | The server address. |
+| `user_agent` | no | Browser or client string. |
+| `event_id` | no | Your own reference, up to 100 characters. |
+| `raw_event` | no | Any JSON object (for example the original log record). Kept, not analysed. |
+
+Unknown fields are rejected with `422`. **Never send passwords.**
+
+**Four rules for every integration:**
+
+1. **Send in the background with a short timeout and ignore errors.** A monitoring outage must never stop your users from logging in.
+2. **Send from your server, never from browser JavaScript.** The token would be visible to every visitor.
+3. **Send the visitor's real IP** (next section).
+4. **Retry later, or drop, on `429`.** One address may send 20 events per second (burst 100, 10 in flight).
+
+### Get the real client IP right
+
+Detection and blocking are only as good as `source_ip`. Behind a reverse proxy, load balancer or CDN, your app sees the **proxy's** address unless you read the forwarded header. If you get this wrong, every attacker looks like the same address, and blocking that address blocks everyone.
+
+- Use `X-Forwarded-For` (or `CF-Connecting-IP` on Cloudflare) **only when the request came from a proxy you control**. Anyone can send a fake header to your server directly.
+- With `bfg_client.client_ip(remote_addr, headers, trusted_proxies)` you list your proxies once. Headers from anyone else are ignored, and the right-most address that is not one of your proxies is used.
+- In Express use `app.set("trust proxy", ...)`. In nginx use the `real_ip` module (`set_real_ip_from` with your proxy's address). In Apache use `mod_remoteip`.
+- Check it: log in from your own phone on mobile data and confirm the **Events** page shows that phone's address, not your server's.
 
 ### Reaching BruteForceGuard from your system
 
@@ -486,33 +610,103 @@ The contract is just the JSON above. In PHP, Java, Go, C#, Ruby, a shell script 
 |---|---|
 | **Same machine** | Use `http://localhost:8080`. |
 | **Same private network** | Use the host's private address. Set `HTTP_BIND=0.0.0.0` in `.env` (the proxy listens on `127.0.0.1` by default) and allow the port in your firewall. |
-| **Over the internet** | Put HTTPS in front: a reverse proxy, a load balancer, or a Cloudflare Tunnel (see [section 11](#11-going-to-production)). Never expose the plain HTTP port. |
+| **Over the internet** | Put HTTPS in front: a reverse proxy, a load balancer, or a Cloudflare Tunnel (see [section 11](#11-going-to-production)). Never expose the plain HTTP port, because the token travels in every request. |
 
 If the monitored system's own address is on the BruteForceGuard blocklist, its events are refused with `403`.
 
-### Get the real client IP right
+### Step 3: Check that it works
 
-Detection and blocking are only as good as `source_ip`. Behind a reverse proxy or CDN, your app sees the proxy's address unless you read the forwarded header. Take the client address from `X-Forwarded-For` (or `CF-Connecting-IP` on Cloudflare) **only when the request came from a proxy you control**. A header from an arbitrary client can be forged. If you cannot get it right, you will see every attacker as one address.
+1. **Send a failed login** from the system (a wrong SSH password, a wrong website password), or run the curl command from section F.
+2. Open **Protected Systems**. The **Last event** column should change from "Nothing received yet" to "a few seconds ago", and the **Events** count goes up. The page refreshes by itself.
+3. Open **Events**. Your attempt is listed with the source address.
+4. **See an alert.** Send more failures for one account from one address than the threshold for your login type (table in step 1). With a `web` system the default is 10 failures within 5 minutes:
 
-### Step 4: Check it and tune it
+   ```bash
+   for i in $(seq 1 12); do
+     curl -s -o /dev/null -w "%{http_code} " -X POST "$BFG_URL/api/v1/events/" \
+       -H "Authorization: Bearer $BFG_TOKEN" -H "Content-Type: application/json" \
+       -d '{"timestamp":"'"$(date -u +%FT%TZ)"'","source":"'"$BFG_SOURCE"'","source_ip":"203.0.113.50","username":"alice","result":"failure","service":"web"}'
+   done; echo
+   ```
 
-1. Send a few failures for one account (more than the threshold for your `service`). An alert should appear within seconds.
-2. If nothing appears, you are probably below the threshold, or the `service` or the timestamps are off. See [troubleshooting](#18-troubleshooting-and-faq).
-3. Adjust thresholds in **Settings** (admin). Changes apply to the next event.
-4. The ML detector needs about 300 ten-minute windows of normal traffic before it switches on, so expect only the rule detectors at first.
+   You should see twelve `200`s and, within seconds, a new alert under **Alerts**. These test events stay in your data (until retention removes them), so use a test address like `203.0.113.50`, which is reserved for documentation.
+5. The ML detector needs about 300 ten-minute windows of normal traffic before it switches on, so expect only the rule detectors at first.
 
-### Acting on what it finds
+**If it does not work:**
 
-BruteForceGuard **detects, explains and records**. Blocking an address in the dashboard stops that address using BruteForceGuard's own API, and the entry is stored in the blocklist, but it does **not** push a rule to your web server or firewall. To enforce a block on the system you protect, pull the feed (`/api/v1/feed/blocklist?format=nginx`) into your firewall, WAF or reverse proxy. An admin session can read the list:
+| You see | Cause and fix |
+|---|---|
+| `401 Authentication required to submit events` | The token is wrong, was rotated, or the system was revoked. Check that the header is `Authorization: Bearer bfg_...` with no extra spaces or quotes. |
+| `403 This token may only send events with source '...'` | `BFG_SOURCE` is not exactly the system name from step 1. |
+| `403 Forbidden: Your IP address is blacklisted.` | The monitored system's own address is on the blocklist. Remove it in **IP Management**. |
+| `422` | The body has an unknown field, a bad IP, a bad `result`, or a bad timestamp. The answer names the field. |
+| `429` | More than 20 events per second or 10 in flight from one address. Slow down. |
+| Connection refused, timeout, certificate error | The system cannot reach `BFG_URL`. See [reaching BruteForceGuard](#reaching-bruteforceguard-from-your-system). |
+| `200`, but no alert | Below the threshold for that login type. Send more failures for one account, check the login type, and check **Settings**. |
+| Agent running, **Last event** stays empty | `sudo journalctl -u bfg-agent -n 50`. Wrong log path, no read permission, or no new login attempts since it started. |
+| One IP for all attackers | Your app reports the proxy's address, see [the real client IP](#get-the-real-client-ip-right). |
+
+### Step 4: Enforce blocks on your system (optional)
+
+BruteForceGuard **detects, explains and records**. Blocking an address in the dashboard stops that address using BruteForceGuard's own API, but it does not change your web server or firewall by itself. To enforce it there, **pull the blocklist** from your system. It accepts a system token (or a signed-in user):
+
+| Request | Answer |
+|---|---|
+| `GET /api/v1/feed/blocklist?format=text` | One address or CIDR range per line. |
+| `GET /api/v1/feed/blocklist?format=nginx` | `deny 203.0.113.9/32;` lines, ready for an nginx `include`. |
+| `GET /api/v1/feed/blocklist?format=json` | `{"generated_at": "...", "networks": [...]}` |
+| `GET /api/v1/feed/check?ip=203.0.113.9` | `200` if allowed, `403` if blocked. |
+
+Active **blocklist** entries are included: single addresses become `/32` (or `/128`) and ranges become CIDR blocks. Expired entries are left out. Region entries are skipped, and whitelist entries are **not** subtracted.
+
+**nginx example.** Create the script `/usr/local/bin/bfg-sync-blocklist.sh` (make it executable, with `BFG_URL` and `BFG_TOKEN` set in its environment or at the top):
 
 ```bash
-TOKEN=$(curl -s -X POST "$BFG_URL/api/v1/auth/login" -H "Content-Type: application/json" \
-  -d '{"username":"admin","password":"<password>"}' | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
-curl -s -H "Authorization: Bearer $TOKEN" "$BFG_URL/api/v1/blacklist/?list_type=BLOCKLIST"
+#!/bin/sh
+set -e
+curl -fsS --max-time 20 -H "Authorization: Bearer $BFG_TOKEN" \
+  "$BFG_URL/api/v1/feed/blocklist?format=nginx" -o /etc/nginx/bfg-deny.conf.new
+mv /etc/nginx/bfg-deny.conf.new /etc/nginx/bfg-deny.conf   # only reached when the download worked
+nginx -t && nginx -s reload
 ```
 
-Each entry has `entry_type` (`SINGLE`, `RANGE`, `REGION`), `ip_address` for single entries, and `description`.
+Run it once by hand, then every minute from cron (`* * * * * root /usr/local/bin/bfg-sync-blocklist.sh`). In your nginx `server { }` block add:
 
+```nginx
+allow 198.51.100.10;                 # your own admin address, so you can never lock yourself out
+include /etc/nginx/bfg-deny.conf;    # create it empty first: touch /etc/nginx/bfg-deny.conf
+```
+
+If BruteForceGuard is down, the download fails and your last good list stays in place. nginx must see the real client address for this to work (see [the real client IP](#get-the-real-client-ip-right)). For other firewalls, use `format=text` and load the list with your tool of choice.
+
+You can also call `/api/v1/feed/check` for each request, but then every page view depends on BruteForceGuard being up, so the pull method above is the safer choice.
+
+### Managing connected systems
+
+All of this is on the **Protected Systems** page and needs the admin role.
+
+| Task | How |
+|---|---|
+| **Lost or leaked token** | Click **Rotate token**. The old token stops working at once. Put the new token into the system's `BFG_TOKEN` and restart the agent or app (`sudo systemctl restart bfg-agent`). |
+| **Stop a system** (decommissioned, compromised) | Click **Revoke** and confirm. Its token is refused immediately. Its history stays. |
+| **Start a revoked system again** | **Rotate token** issues a new token and re-activates it. |
+| **See who did what** | **Audit Log**: `System added`, `System token rotated`, `System revoked`, with the admin's name. |
+| **Several systems** | Add each one separately, with its own name and token. One leaked token then affects one system only. |
+| **Delete a system** | Not possible, only revoke. This keeps the audit trail and the event history intact. |
+
+**Good habits:** one token per system, set `PROTECTED_DOMAIN_ALLOWLIST` in production, rotate tokens when someone who knew them leaves, and look at **Last event** now and then. A system that was busy and has gone quiet is a sign the agent stopped.
+
+### Older method: shared ingest tokens
+
+The shared tokens in `INGEST_API_TOKENS` (`.env`) still work for existing collectors and scripts, and production mode still requires at least one. They are not tied to a system or a source name, and changing them means editing `.env` and recreating the backend, so prefer registered systems for anything new:
+
+```bash
+openssl rand -hex 32
+# .env:  INGEST_API_TOKENS=<token>          (several allowed, comma-separated)
+docker compose -f docker-compose.prod.yml up -d --force-recreate backend
+```
+
+The old collectors in `collectors/` (SSH parser, Windows parser, JSON parser, `collect_and_send.py` demo) read `BFG_API_URL` (the full URL ending in `/api/v1/events/`) and `BFG_INGEST_TOKEN`. They are examples and building blocks, not daemons. Note that the Windows parser always sets `source` to `windows`, so with a registered system you would have to name the system `windows`.
 ## 10. Configuration
 
 Copy `.env.example` to `.env`; it documents every variable. The important ones:
@@ -710,7 +904,7 @@ Measured against PostgreSQL 17 with 1.5 million events, where one attacking addr
 - **Detection runs inside the ingest request.** That is simple and fast enough for small teams; a queue would only be worth adding at much higher volume.
 - **Offline threat intelligence only.** There is no external feed such as AbuseIPDB, by design. An operator can add indicators locally.
 - **No central log storage.** Logs rotate locally.
-- **The bundled collectors are examples.** The Linux one replays a sample file; use the SSH tail script in section 9 for a live feed.
+- **The bundled collectors are examples.** The Linux one replays a sample file; use the log agent in section 9 (`collectors/agent/bfg_agent.py`) for a live feed.
 
 Ideas not built yet: a view for the ML "why" details, a local language model to draft alert explanations.
 
@@ -718,8 +912,8 @@ Ideas not built yet: a view for the ML "why" details, a local language model to 
 
 | Symptom | Likely cause and fix |
 |---|---|
-| `401` on `POST /events/` | Missing or wrong token. Check `INGEST_API_TOKENS` and the `Authorization: Bearer ...` header. |
-| `403` on any request | The sender's own IP is on the blocklist, or the token is wrong. |
+| `401` on `POST /events/` | Missing, wrong, rotated or revoked token. Check the system on **Protected Systems** and the `Authorization: Bearer ...` header. See section 9, step 3. |
+| `403` on `POST /events/` | Either `source` is not the system's name (the message says which name the token allows), or the sender's own IP is on the blocklist. |
 | `422` | The body has an unknown field, a bad IP, a bad `result`, or a timestamp without a valid format. The response names the field. |
 | `429` | You exceeded 20 events per second or 10 in flight from one address. Slow down or retry later. |
 | The app will not start in production | The log names the setting: a placeholder password, no `INGEST_API_TOKENS`, a wildcard CORS origin, or a non-PostgreSQL database. |
@@ -731,7 +925,7 @@ Ideas not built yet: a view for the ML "why" details, a local language model to 
 | The dashboard shows an old version | Hard-refresh the browser (Ctrl+Shift+R) after rebuilding. |
 | Login fails after a tunnel restart | The tunnel URL changed. Update `CORS_ALLOWED_ORIGINS` and recreate the backend. |
 
-**Can it block attackers automatically?** Not on your systems yet. See [section 17](#17-limitations-and-roadmap).
+**Can it block attackers automatically?** It decides and lists them. Your firewall or nginx pulls that list ([section 9, step 4](#step-4-enforce-blocks-on-your-system-optional)), but nothing pushes it. See [section 17](#17-limitations-and-roadmap).
 **Does it send my data anywhere?** No. It makes no outside calls except the webhook and SMTP server you configure.
 **Is it a SIEM?** No. It focuses on one job, authentication attacks, and does it well and simply.
 **How much data can it hold?** The queries were measured with 1.5 million events. Use retention to keep the table small.
